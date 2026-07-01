@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!--
+        Quota launcher foreground (monochrome)
+        - Single-color Q + donut logo for Android 13+ themed adaptive icons
+        - All fills are white; the system tints them to the user's theme
+    -->
+
+    <!-- Donut ring base -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,54 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 M54,54 m-13,0 a13,13 0 1,1 26,0 a13,13 0 1,1 -26,0" />
+
+    <!-- Filled chart segment with integrated Q tail pointer -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M66.51,57.35 L73.13,59.13 A20,20 0 0,1 69.18,66.73 L71.78,71.78 L66.73,69.18 A20,20 0 0,1 59.13,73.13 L57.35,66.51 A13,13 0 0,0 66.51,57.35 Z" />
+
+</vector>
