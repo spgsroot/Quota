@@ -15,7 +15,11 @@ fun mapDomainErrorToMessage(context: Context, message: String?): String {
             context.getString(R.string.error_goal_over_target)
         message?.contains("already fully funded") == true ->
             context.getString(R.string.error_goal_fully_funded)
-        message?.contains("finite and positive") == true ->
+        message?.contains("account not found", ignoreCase = true) == true ->
+            context.getString(R.string.error_account_not_found)
+        message?.contains("Source and destination accounts must differ") == true ->
+            context.getString(R.string.error_same_account)
+        message?.contains("finite and positive") == true || message?.contains("Amount must be positive") == true ->
             context.getString(R.string.error_invalid_amount)
         else -> context.getString(R.string.error_transaction_generic)
     }

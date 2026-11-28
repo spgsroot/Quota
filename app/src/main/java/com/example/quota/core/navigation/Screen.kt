@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String) {
     object Main : Screen("main")
+    object Accounts : Screen("accounts")
+    object Subscriptions : Screen("subscriptions")
     object Analytics : Screen("analytics")
     object Goals : Screen("goals")
     object Settings : Screen("settings")

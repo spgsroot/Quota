@@ -26,4 +26,12 @@ class RegularPaymentRepositoryImpl(
     override fun getActive(): Flow<List<RegularPayment>> {
         return regularPaymentDao.getAllActive()
     }
+
+    override fun getAll(): Flow<List<RegularPayment>> {
+        return regularPaymentDao.getAll()
+    }
+
+    override suspend fun getById(id: Long): RegularPayment? {
+        return regularPaymentDao.getById(id)
+    }
 }

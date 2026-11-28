@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.quota.presentation.accounts.AccountsScreen
+import com.example.quota.presentation.accounts.WalletTab
 import com.example.quota.presentation.main.MainScreen
 import com.example.quota.presentation.analytics.AnalyticsScreen
 import com.example.quota.presentation.goals.GoalsScreen
@@ -34,6 +36,12 @@ fun QuotaNavHost(
                 navController.navigate(Screen.Settings.route)
             })
         }
+        composable(Screen.Accounts.route) {
+            AccountsScreen(initialTab = WalletTab.ACCOUNTS)
+        }
+        composable(Screen.Subscriptions.route) {
+            AccountsScreen(initialTab = WalletTab.SUBSCRIPTIONS)
+        }
         composable(Screen.Analytics.route) {
             AnalyticsScreen()
         }
@@ -42,7 +50,10 @@ fun QuotaNavHost(
         }
         composable(Screen.Settings.route) {
             SettingsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToSubscriptions = {
+                    navController.navigate(Screen.Subscriptions.route)
+                }
             )
         }
     }

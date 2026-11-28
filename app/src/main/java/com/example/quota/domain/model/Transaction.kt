@@ -10,5 +10,6 @@ data class Transaction(
     val category: String,
     val note: String?,
     val timestamp: Long,
-    val type: TransactionType
+    val type: TransactionType,
+    val accountId: Long? = null
 )

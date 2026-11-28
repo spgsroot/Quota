@@ -56,7 +56,8 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(),
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToSubscriptions: () -> Unit = {}
 ) {
     val state = viewModel.state.collectAsState().value
     val context = LocalContext.current
@@ -198,6 +199,27 @@ fun SettingsScreen(
                     modifier = Modifier.clickable {
                         viewModel.handleEvent(SettingsEvent.OpenRolloverPicker)
                     }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onNavigateToSubscriptions),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.subscriptions),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 16.sp
+                )
+                Text(
+                    text = stringResource(R.string.edit),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 16.sp
                 )
             }
 

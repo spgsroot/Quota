@@ -266,4 +266,66 @@ class MainViewModelTest {
 
         assertEquals("12", viewModel.state.value.inputAmount)
     }
+
+    @Test
+    fun `select category saves expense with accountId, category, and overridden cost`() = runTest(context = mainDispatcherRule.dispatcher) {
+        val (viewModel, harness) = createViewModel(
+            initialState = MainState(inputAmount = "100", transactionMode = TransactionMode.EXPENSE)
+        )
+        advanceUntilIdle()
+
+        viewModel.handleEvent(
+            MainEvent.SelectCategory(
+                category = com.example.quota.domain.model.PREDEFINED_CATEGORIES.first { it.name == "Transport" },
+                note = "Metro",
+                accountId = 7L,
+                amountOverride = 250
+            )
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, harness.addedTransactions.size)
+        val tx = harness.addedTransactions.first()
+        assertEquals(TransactionType.EXPENSE, tx.type)
+        assertEquals("Transport", tx.category)
+        assertEquals(250, tx.amount)
+        assertEquals(7L, tx.accountId)
+        assertEquals("Metro", tx.note)
+    }
+
+    @Test
+    fun `confirm top up persists selected accountId`() = runTest(context = mainDispatcherRule.dispatcher) {
+        val (viewModel, harness) = createViewModel(
+            initialState = MainState(
+                inputAmount = "500",
+                transactionMode = TransactionMode.INCOME,
+                selectedAccountId = 3L
+            )
+        )
+        advanceUntilIdle()
+
+        viewModel.handleEvent(MainEvent.NumpadEnter)
+        viewModel.handleEvent(MainEvent.SelectAccount(9L))
+        viewModel.handleEvent(MainEvent.ConfirmTopUp)
+        advanceUntilIdle()
+
+        assertEquals(1, harness.addedTransactions.size)
+        assertEquals(9L, harness.addedTransactions.first().accountId)
+    }
+
+    @Test
+    fun `duplicate select category taps save at most one expense`() = runTest(context = mainDispatcherRule.dispatcher) {
+        val (viewModel, harness) = createViewModel(
+            initialState = MainState(inputAmount = "250", transactionMode = TransactionMode.EXPENSE)
+        )
+        advanceUntilIdle()
+
+        val food = com.example.quota.domain.model.PREDEFINED_CATEGORIES.first { it.name == "Food" }
+        viewModel.handleEvent(MainEvent.SelectCategory(category = food, accountId = 1L, amountOverride = 250))
+        viewModel.handleEvent(MainEvent.SelectCategory(category = food, accountId = 1L, amountOverride = 250))
+        advanceUntilIdle()
+
+        assertEquals(1, harness.addedTransactions.size)
+        assertFalse(viewModel.state.value.isExpenseSaving)
+    }
 }

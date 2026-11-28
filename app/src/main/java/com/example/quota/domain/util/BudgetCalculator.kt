@@ -23,13 +23,25 @@ object BudgetCalculator {
         transactions: List<Transaction>,
         regularPayments: List<RegularPayment>,
         settlements: List<DailySettlement> = emptyList(),
-        currentDate: LocalDate = LocalDate.now()
+        currentDate: LocalDate = LocalDate.now(),
+        defaultAccountId: Long? = null
     ): BudgetSnapshot {
-        val expensesTotal = sumMoney(transactions.filter { it.type == TransactionType.EXPENSE }.map { it.amount })
-        val incomesTotal = sumMoney(transactions.filter { it.type == TransactionType.INCOME }.map { it.amount })
-        val goalTransfersTotal = sumMoney(transactions.filter { it.type == TransactionType.GOAL_TRANSFER }.map { it.amount })
-        val regularPaymentDeduction = sumMoney(regularPayments.filter { it.isActive }.map { it.amount })
-        val distributedIncomes = sumMoney(transactions.filter { isDistributedTopUp(it) }.map { it.amount })
+        val scopedTransactions = if (defaultAccountId != null) {
+            transactions.filter { it.accountId == null || it.accountId == defaultAccountId }
+        } else {
+            transactions
+        }
+        val scopedRegularPayments = if (defaultAccountId != null) {
+            regularPayments.filter { it.accountId == null || it.accountId == defaultAccountId }
+        } else {
+            regularPayments
+        }
+
+        val expensesTotal = sumMoney(scopedTransactions.filter { it.type == TransactionType.EXPENSE }.map { it.amount })
+        val incomesTotal = sumMoney(scopedTransactions.filter { it.type == TransactionType.INCOME }.map { it.amount })
+        val goalTransfersTotal = sumMoney(scopedTransactions.filter { it.type == TransactionType.GOAL_TRANSFER }.map { it.amount })
+        val regularPaymentDeduction = sumMoney(scopedRegularPayments.filter { it.isActive }.map { it.amount })
+        val distributedIncomes = sumMoney(scopedTransactions.filter { isDistributedTopUp(it) }.map { it.amount })
 
         var pool = period.totalAmount.toLong() - regularPaymentDeduction + distributedIncomes
         var carryIn = 0L
@@ -38,7 +50,7 @@ object BudgetCalculator {
         val periodEnd = millisToLocalDate(period.endDate)
 
         // Apply flows that happened before the period start to the pool, matching current behavior
-        transactions
+        scopedTransactions
             .filter { millisToLocalDate(it.timestamp).isBefore(periodStart) }
             .forEach { transaction ->
                 when (transaction.type) {
@@ -59,7 +71,7 @@ object BudgetCalculator {
             val remainingDaysInclusive = ChronoUnit.DAYS.between(date, periodEnd).toInt() + 1
             val baseLimit = if (remainingDaysInclusive <= 0) pool else pool / remainingDaysInclusive
 
-            val dayTransactions = transactions.filter { millisToLocalDate(it.timestamp) == date }
+            val dayTransactions = scopedTransactions.filter { millisToLocalDate(it.timestamp) == date }
             val todayTopUps = sumMoney(dayTransactions.filter { isTodayTopUp(it) }.map { it.amount })
             val dayExpenses = sumMoney(dayTransactions.filter { it.type == TransactionType.EXPENSE }.map { it.amount })
             val dayGoalTransfers = sumMoney(dayTransactions.filter { it.type == TransactionType.GOAL_TRANSFER }.map { it.amount })
@@ -147,7 +159,8 @@ object BudgetCalculator {
         transactions: List<Transaction>,
         regularPayments: List<RegularPayment>,
         settlements: List<DailySettlement>,
-        currentDate: LocalDate = LocalDate.now()
+        currentDate: LocalDate = LocalDate.now(),
+        defaultAccountId: Long? = null
     ): PendingSettlement? {
         val periodStart = millisToLocalDate(period.startDate)
         val periodEnd = millisToLocalDate(period.endDate)
@@ -165,7 +178,8 @@ object BudgetCalculator {
                 transactions = transactions,
                 regularPayments = regularPayments,
                 settlements = settlements,
-                currentDate = date
+                currentDate = date,
+                defaultAccountId = defaultAccountId
             )
             val leftover = snapshot.todayRemainingAmount.toLong()
             if (leftover > 0L && settlementMap[date.toEpochDay()] == null) {
@@ -186,7 +200,8 @@ object BudgetCalculator {
         transactions: List<Transaction>,
         regularPayments: List<RegularPayment>,
         settlements: List<DailySettlement>,
-        dateEpochDay: Long
+        dateEpochDay: Long,
+        defaultAccountId: Long? = null
     ): Money {
         val date = LocalDate.ofEpochDay(dateEpochDay)
         val snapshot = calculateSnapshot(
@@ -194,7 +209,8 @@ object BudgetCalculator {
             transactions = transactions,
             regularPayments = regularPayments,
             settlements = settlements,
-            currentDate = date
+            currentDate = date,
+            defaultAccountId = defaultAccountId
         )
         return snapshot.todayRemainingAmount
     }

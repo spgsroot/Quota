@@ -47,6 +47,15 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(Unit) {
                     val onboardingCompleted = AppContainer.userPreferencesDataStore.getOnboardingCompleted().first()
                     val activePeriod = AppContainer.getActivePeriodUseCase().first()
+                    if (activePeriod != null) {
+                        runCatching {
+                            val snapshot = AppContainer.getBudgetSnapshotUseCase().first()
+                            AppContainer.ensureDefaultAccountUseCase(
+                                defaultName = getString(R.string.default_account_name),
+                                initialBalance = snapshot?.remainingAmount ?: activePeriod.totalAmount
+                            )
+                        }
+                    }
                     val resolution = StartupDestinationResolver.resolve(
                         onboardingCompleted = onboardingCompleted,
                         hasActivePeriod = activePeriod != null

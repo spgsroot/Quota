@@ -3,16 +3,20 @@ package com.example.quota.presentation.analytics
 import androidx.lifecycle.viewModelScope
 import com.example.quota.R
 import com.example.quota.di.AppContainer
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.BudgetSnapshot
 import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.model.Period
 import com.example.quota.domain.model.Transaction
 import com.example.quota.domain.model.TransactionType
+import com.example.quota.domain.usecase.LlmExportReport
+import com.example.quota.domain.usecase.LlmExportScope
 import com.example.quota.presentation.common.BaseViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -25,12 +29,23 @@ class AnalyticsViewModel(
     private val getDailySettlementsForPeriodUseCase: (Long) -> Flow<List<DailySettlement>> = { AppContainer.getDailySettlementsForPeriodUseCase(it) },
     private val getAiInsightsUseCase: suspend (List<Transaction>) -> String = { AppContainer.getAiInsightsUseCase(it) },
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
-    initialState: AnalyticsState = AnalyticsState()
+    initialState: AnalyticsState = AnalyticsState(),
+    private val accountsFlow: () -> Flow<List<Account>> = {
+        runCatching { AppContainer.accountRepository.getAllAccounts() }.getOrElse { flowOf(emptyList()) }
+    },
+    private val buildLlmExport: suspend (LlmExportScope, Boolean, String) -> LlmExportReport = { scope, includePrompt, language ->
+        AppContainer.buildLlmExportUseCase(scope, includePrompt, language)
+    },
+    private val getLanguage: suspend () -> String = {
+        runCatching { AppContainer.userPreferencesDataStore.getLanguage().first() }.getOrElse { "ru" }
+    }
 ) : BaseViewModel<AnalyticsState, AnalyticsEvent, AnalyticsEffect>(initialState) {
 
     private var dataJob: Job? = null
+    private var llmExportJob: Job? = null
 
     init {
+        observeAccounts()
         handleEvent(AnalyticsEvent.LoadData)
     }
 
@@ -39,8 +54,8 @@ class AnalyticsViewModel(
             is AnalyticsEvent.LoadData -> loadData()
             is AnalyticsEvent.SelectTab -> {
                 updateState { copy(selectedTab = event.tab) }
-                if (event.tab == AnalyticsTab.AI_INSIGHTS && state.value.aiInsight == null) {
-                    loadAiInsight()
+                if (event.tab == AnalyticsTab.AI_INSIGHTS) {
+                    refreshLlmExport()
                 }
             }
             is AnalyticsEvent.SelectPeriodFilter -> {
@@ -76,6 +91,34 @@ class AnalyticsViewModel(
             }
             is AnalyticsEvent.DismissCustomPeriodDialog -> {
                 updateState { copy(customPeriodDialogStep = CustomPeriodDialogStep.NONE) }
+            }
+            is AnalyticsEvent.SelectLlmScope -> {
+                updateState { copy(llmExportScope = event.scope) }
+                refreshLlmExport()
+            }
+            is AnalyticsEvent.ToggleLlmIncludePrompt -> {
+                updateState { copy(llmIncludePrompt = event.include) }
+                refreshLlmExport()
+            }
+            is AnalyticsEvent.RefreshLlmExport -> {
+                refreshLlmExport()
+            }
+        }
+    }
+
+    private fun observeAccounts() {
+        viewModelScope.launch {
+            try {
+                accountsFlow().collect { accounts ->
+                    updateState { copy(accounts = accounts) }
+                    if (state.value.selectedTab == AnalyticsTab.AI_INSIGHTS) {
+                        refreshLlmExport()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep empty accounts fallback in isolated tests
             }
         }
     }
@@ -126,6 +169,9 @@ class AnalyticsViewModel(
                                     isLoading = false,
                                     error = null
                                 )
+                            }
+                            if (state.value.selectedTab == AnalyticsTab.AI_INSIGHTS) {
+                                refreshLlmExport()
                             }
                         }
                     }
@@ -205,15 +251,28 @@ class AnalyticsViewModel(
         }
     }
 
-    private fun loadAiInsight() {
-        viewModelScope.launch {
+    private fun refreshLlmExport() {
+        llmExportJob?.cancel()
+        llmExportJob = viewModelScope.launch {
+            updateState { copy(isLlmExportLoading = true) }
             try {
-                val insight = getAiInsightsUseCase(state.value.transactions)
-                updateState { copy(aiInsight = insight) }
+                val language = getLanguage()
+                val currentState = state.value
+                val report = buildLlmExport(
+                    currentState.llmExportScope,
+                    currentState.llmIncludePrompt,
+                    language
+                )
+                updateState {
+                    copy(
+                        llmExportReport = report,
+                        isLlmExportLoading = false
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                updateState { copy(aiInsight = AppContainer.context.getString(R.string.ai_insights_placeholder)) }
+            } catch (_: Exception) {
+                updateState { copy(isLlmExportLoading = false) }
             }
         }
     }

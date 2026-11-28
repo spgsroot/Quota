@@ -20,6 +20,10 @@ class PeriodRepositoryImpl(
         return periodDao.getActivePeriod()
     }
 
+    override fun getAllPeriods(): Flow<List<Period>> {
+        return periodDao.getAllPeriods()
+    }
+
     override suspend fun getPeriodById(id: Long): Period? {
         return periodDao.getById(id)
     }

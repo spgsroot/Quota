@@ -152,4 +152,45 @@ class AnalyticsViewModelTest {
         assertEquals(1, viewModel.state.value.transactions.size)
         assertEquals(transactions.first(), viewModel.state.value.transactions.first())
     }
+
+    @Test
+    fun `selecting LLM tab generates export report and updates on scope and prompt toggles`() = runTest(context = mainDispatcherRule.dispatcher) {
+        val calls = mutableListOf<Triple<com.example.quota.domain.usecase.LlmExportScope, Boolean, String>>()
+        val viewModel = AnalyticsViewModel(
+            getActivePeriodUseCase = { MutableStateFlow(period) },
+            getTransactionsUseCase = { flowOf(listOf(makeTransaction())) },
+            getBudgetSnapshotUseCase = { flowOf(snapshot) },
+            getDailySettlementsForPeriodUseCase = { flowOf(emptyList()) },
+            getAiInsightsUseCase = { "AI insight" },
+            nowMillis = { nowMillis },
+            initialState = AnalyticsState(),
+            accountsFlow = { flowOf(emptyList()) },
+            buildLlmExport = { scope, includePrompt, lang ->
+                calls.add(Triple(scope, includePrompt, lang))
+                com.example.quota.domain.usecase.LlmExportReport(
+                    text = "EXPORT:$scope:$includePrompt:$lang",
+                    transactionCount = 1,
+                    accountCount = 2,
+                    subscriptionCount = 1,
+                    totalAccountsBalance = 5000
+                )
+            },
+            getLanguage = { "ru" }
+        )
+        advanceUntilIdle()
+
+        viewModel.handleEvent(AnalyticsEvent.SelectTab(AnalyticsTab.AI_INSIGHTS))
+        advanceUntilIdle()
+
+        assertEquals("EXPORT:ALL_HISTORY:true:ru", viewModel.state.value.llmExportReport?.text)
+
+        viewModel.handleEvent(AnalyticsEvent.SelectLlmScope(com.example.quota.domain.usecase.LlmExportScope.CURRENT_PERIOD))
+        advanceUntilIdle()
+        assertEquals("EXPORT:CURRENT_PERIOD:true:ru", viewModel.state.value.llmExportReport?.text)
+
+        viewModel.handleEvent(AnalyticsEvent.ToggleLlmIncludePrompt(false))
+        advanceUntilIdle()
+        assertEquals("EXPORT:CURRENT_PERIOD:false:ru", viewModel.state.value.llmExportReport?.text)
+        assertTrue(calls.size >= 3)
+    }
 }

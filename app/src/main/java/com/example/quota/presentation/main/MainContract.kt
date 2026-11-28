@@ -1,5 +1,6 @@
 package com.example.quota.presentation.main
 
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Category
 import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.PendingSettlement
@@ -12,8 +13,11 @@ data class MainState(
     val remainingDays: Int = 0,
     val inputAmount: String = "",
     val selectedCategory: Category? = null,
+    val accounts: List<Account> = emptyList(),
+    val selectedAccountId: Long? = null,
     val note: String = "",
     val isCategorySheetVisible: Boolean = false,
+    val isExpenseSaving: Boolean = false,
     val isTopUpDialogVisible: Boolean = false,
     val pendingTopUpAmount: Double = 0.0,
     val pendingTopUpMode: TopUpDistributionMode = TopUpDistributionMode.TODAY,
@@ -46,7 +50,13 @@ sealed class MainEvent {
     data class NumpadDigit(val digit: String) : MainEvent()
     object NumpadBackspace : MainEvent()
     object NumpadEnter : MainEvent()
-    data class SelectCategory(val category: Category, val note: String = "") : MainEvent()
+    data class SelectCategory(
+        val category: Category,
+        val note: String = "",
+        val accountId: Long? = null,
+        val amountOverride: Int? = null
+    ) : MainEvent()
+    data class SelectAccount(val accountId: Long) : MainEvent()
     object DismissCategorySheet : MainEvent()
     data class SetNote(val note: String) : MainEvent()
     object OpenSettings : MainEvent()

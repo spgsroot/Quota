@@ -31,6 +31,7 @@ import com.example.quota.core.theme.IncomeGreen
 import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.INTERNAL_CATEGORY_GOAL
 import com.example.quota.domain.model.PREDEFINED_CATEGORIES
+import com.example.quota.domain.util.parseMoneyInput
 import com.example.quota.presentation.main.components.DailyLimitDisplay
 import com.example.quota.presentation.main.components.DashboardHeader
 import com.example.quota.presentation.main.components.InputField
@@ -135,10 +136,21 @@ fun MainScreen(
         if (state.isCategorySheetVisible) {
             CategoryBottomSheet(
                 onDismiss = { viewModel.handleEvent(MainEvent.DismissCategorySheet) },
-                onCategorySelected = { category, note ->
-                    viewModel.handleEvent(MainEvent.SelectCategory(category, note))
+                onCategorySelected = { category, note, accountId, amount ->
+                    viewModel.handleEvent(
+                        MainEvent.SelectCategory(
+                            category = category,
+                            note = note,
+                            accountId = accountId,
+                            amountOverride = amount
+                        )
+                    )
                 },
-                categories = categories
+                categories = categories,
+                initialAmount = state.inputAmount.parseMoneyInput() ?: 0,
+                accounts = state.accounts,
+                initialAccountId = state.selectedAccountId,
+                isSaving = state.isExpenseSaving
             )
         }
 
@@ -155,7 +167,12 @@ fun MainScreen(
                     viewModel.handleEvent(MainEvent.TopUpCommentChanged(comment))
                 },
                 onConfirm = { viewModel.handleEvent(MainEvent.ConfirmTopUp) },
-                onDismiss = { viewModel.handleEvent(MainEvent.DismissTopUpDialog) }
+                onDismiss = { viewModel.handleEvent(MainEvent.DismissTopUpDialog) },
+                accounts = state.accounts,
+                selectedAccountId = state.selectedAccountId,
+                onAccountSelected = { accountId ->
+                    viewModel.handleEvent(MainEvent.SelectAccount(accountId))
+                }
             )
         }
 

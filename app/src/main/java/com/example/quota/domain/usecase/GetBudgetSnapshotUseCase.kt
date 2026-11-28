@@ -1,6 +1,7 @@
 package com.example.quota.domain.usecase
 
 import com.example.quota.domain.model.BudgetSnapshot
+import com.example.quota.domain.repository.AccountRepository
 import com.example.quota.domain.repository.DailySettlementRepository
 import com.example.quota.domain.repository.PeriodRepository
 import com.example.quota.domain.repository.RegularPaymentRepository
@@ -12,15 +13,22 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class GetBudgetSnapshotUseCase(
     private val periodRepository: PeriodRepository,
     private val transactionRepository: TransactionRepository,
     private val regularPaymentRepository: RegularPaymentRepository,
-    private val dailySettlementRepository: DailySettlementRepository
+    private val dailySettlementRepository: DailySettlementRepository,
+    private val accountRepository: AccountRepository? = null
 ) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     operator fun invoke(): Flow<BudgetSnapshot?> {
+        val defaultAccountIdFlow: Flow<Long?> = accountRepository
+            ?.getAllAccounts()
+            ?.map { accounts -> accounts.firstOrNull { it.isDefault }?.id }
+            ?: flowOf(null)
+
         return periodRepository.getActivePeriod().flatMapLatest { period ->
             if (period == null) {
                 flowOf(null)
@@ -29,9 +37,16 @@ class GetBudgetSnapshotUseCase(
                     transactionRepository.getTransactionsByPeriod(period.id),
                     regularPaymentRepository.getActive(),
                     dailySettlementRepository.getByPeriodId(period.id),
+                    defaultAccountIdFlow,
                     dayTickerFlow()
-                ) { transactions, regularPayments, settlements, _ ->
-                    BudgetCalculator.calculateSnapshot(period, transactions, regularPayments, settlements)
+                ) { transactions, regularPayments, settlements, defaultAccountId, _ ->
+                    BudgetCalculator.calculateSnapshot(
+                        period = period,
+                        transactions = transactions,
+                        regularPayments = regularPayments,
+                        settlements = settlements,
+                        defaultAccountId = defaultAccountId
+                    )
                 }
             }
         }

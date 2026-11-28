@@ -70,4 +70,9 @@ class RegularPaymentDao(private val database: QuotaDatabase) {
         database.awaitLoaded()
         emitAll(_items.map { list -> list.filter { it.isActive }.sortedByDescending { it.startDate } })
     }
+
+    fun getAll(): Flow<List<RegularPayment>> = flow {
+        database.awaitLoaded()
+        emitAll(_items.map { list -> list.sortedByDescending { it.startDate } })
+    }
 }

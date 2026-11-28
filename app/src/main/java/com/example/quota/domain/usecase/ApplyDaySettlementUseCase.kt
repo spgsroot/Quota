@@ -2,10 +2,12 @@ package com.example.quota.domain.usecase
 
 import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.model.DaySettlementMode
+import com.example.quota.domain.repository.AccountRepository
 import com.example.quota.domain.repository.DailySettlementRepository
 import com.example.quota.domain.repository.PeriodRepository
 import com.example.quota.domain.repository.RegularPaymentRepository
 import com.example.quota.domain.repository.TransactionRepository
+import com.example.quota.domain.repository.getDefaultAccount
 import com.example.quota.domain.util.BudgetCalculator
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -15,7 +17,8 @@ class ApplyDaySettlementUseCase(
     private val periodRepository: PeriodRepository,
     private val transactionRepository: TransactionRepository,
     private val regularPaymentRepository: RegularPaymentRepository,
-    private val budgetMutationGuard: BudgetMutationGuard
+    private val budgetMutationGuard: BudgetMutationGuard,
+    private val accountRepository: AccountRepository? = null
 ) {
     suspend operator fun invoke(
         periodId: Long,
@@ -28,6 +31,7 @@ class ApplyDaySettlementUseCase(
         val transactions = transactionRepository.getTransactionsByPeriod(periodId).first()
         val regularPayments = regularPaymentRepository.getActive().first()
         val settlements = dailySettlementRepository.getByPeriodId(periodId).first()
+        val defaultAccountId = accountRepository?.getDefaultAccount()?.id
 
         val date = LocalDate.ofEpochDay(dateEpochDay)
         if (!LocalDate.now().isAfter(date)) {
@@ -43,7 +47,8 @@ class ApplyDaySettlementUseCase(
             transactions = transactions,
             regularPayments = regularPayments,
             settlements = settlements,
-            dateEpochDay = dateEpochDay
+            dateEpochDay = dateEpochDay,
+            defaultAccountId = defaultAccountId
         )
 
         if (amount <= 0) {

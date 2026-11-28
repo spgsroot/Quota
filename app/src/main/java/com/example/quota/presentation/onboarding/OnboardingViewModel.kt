@@ -18,6 +18,9 @@ class OnboardingViewModel(
     private val createPeriodUseCase: CreatePeriodUseCase = AppContainer.createPeriodUseCase,
     private val getActivePeriodUseCase: GetActivePeriodUseCase = AppContainer.getActivePeriodUseCase,
     private val setOnboardingCompleted: suspend (Boolean) -> Unit = { AppContainer.userPreferencesDataStore.setOnboardingCompleted(it) },
+    private val ensureDefaultAccount: suspend (String, Int) -> Unit = { name, balance ->
+        runCatching { AppContainer.ensureDefaultAccountUseCase(name, balance) }
+    },
     private val getString: (Int) -> String = { AppContainer.context.getString(it) },
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     initialState: OnboardingState = OnboardingState()
@@ -98,11 +101,17 @@ class OnboardingViewModel(
                     return@launch
                 }
 
+                val startingMoney = totalAmount.toMoney()
                 createPeriodUseCase(
-                    totalAmount = totalAmount.toMoney(),
+                    totalAmount = startingMoney,
                     startDate = todayMillis,
                     endDate = selectedEndDate
                 )
+                runCatching {
+                    val defaultName = runCatching { getString(R.string.default_account_name) }
+                        .getOrDefault("Main account")
+                    ensureDefaultAccount(defaultName, startingMoney)
+                }
 
                 markOnboardingCompleted()
                 updateState { copy(isLoading = false) }

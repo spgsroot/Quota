@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.quota.data.local.dao.AccountDao
 import com.example.quota.data.local.dao.DailySettlementDao
 import com.example.quota.data.local.dao.GoalDao
 import com.example.quota.data.local.dao.PeriodDao
@@ -16,6 +17,7 @@ import com.example.quota.data.local.db.legacy.LegacyPeriod
 import com.example.quota.data.local.db.legacy.LegacyRegularPayment
 import com.example.quota.data.local.db.legacy.LegacyTransaction
 import com.example.quota.data.local.db.legacy.toDomain
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.model.Goal
 import com.example.quota.domain.model.Period
@@ -43,6 +45,7 @@ class QuotaDatabase(
     val goalDao = GoalDao(this)
     val regularPaymentDao = RegularPaymentDao(this)
     val dailySettlementDao = DailySettlementDao(this)
+    val accountDao = AccountDao(this)
 
     private val _loaded = CompletableDeferred<Unit>()
 
@@ -53,6 +56,7 @@ class QuotaDatabase(
         val GOALS_KEY = stringPreferencesKey("goals_json")
         val REGULAR_PAYMENTS_KEY = stringPreferencesKey("regular_payments_json")
         val DAILY_SETTLEMENTS_KEY = stringPreferencesKey("daily_settlements_json")
+        val ACCOUNTS_KEY = stringPreferencesKey("accounts_json")
         val MONEY_SCHEMA_VERSION = intPreferencesKey("money_schema_version")
     }
 
@@ -139,6 +143,17 @@ class QuotaDatabase(
                 Log.w(TAG, "Unexpected error decoding daily settlements JSON; falling back to empty list", e)
             }
         }
+
+        prefs[ACCOUNTS_KEY]?.let { jsonStr ->
+            try {
+                val list = json.decodeFromString(ListSerializer(Account.serializer()), jsonStr)
+                accountDao._items.value = list
+            } catch (e: SerializationException) {
+                Log.w(TAG, "Failed to decode accounts JSON; falling back to empty list", e)
+            } catch (e: Exception) {
+                Log.w(TAG, "Unexpected error decoding accounts JSON; falling back to empty list", e)
+            }
+        }
     }
 
     private suspend fun migrateToMoneySchema(prefs: Preferences) {
@@ -214,6 +229,12 @@ class QuotaDatabase(
     internal suspend fun saveDailySettlements(list: List<DailySettlement>) {
         dataStore.edit { prefs ->
             prefs[DAILY_SETTLEMENTS_KEY] = json.encodeToString(ListSerializer(DailySettlement.serializer()), list)
+        }
+    }
+
+    internal suspend fun saveAccounts(list: List<Account>) {
+        dataStore.edit { prefs ->
+            prefs[ACCOUNTS_KEY] = json.encodeToString(ListSerializer(Account.serializer()), list)
         }
     }
 }

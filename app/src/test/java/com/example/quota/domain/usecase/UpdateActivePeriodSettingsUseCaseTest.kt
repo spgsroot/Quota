@@ -186,4 +186,42 @@ class UpdateActivePeriodSettingsUseCaseTest {
             useCase(1000, tomorrow, RolloverMode.BURN)
         }
     }
+
+    @Test
+    fun `syncDefaultAccount adjusts default account balance when true and skips when false`() = runBlocking {
+        val accountsFlow = MutableStateFlow(
+            listOf(
+                com.example.quota.domain.model.Account(id = 1L, name = "Main", balance = 1000, isDefault = true),
+                com.example.quota.domain.model.Account(id = 2L, name = "Savings", balance = 5000, isDefault = false)
+            )
+        )
+        val accountRepo = object : com.example.quota.domain.repository.AccountRepository {
+            override fun getAllAccounts(): Flow<List<com.example.quota.domain.model.Account>> = accountsFlow
+            override suspend fun getAccountById(id: Long) = accountsFlow.value.find { it.id == id }
+            override suspend fun createAccount(account: com.example.quota.domain.model.Account): Long = 0L
+            override suspend fun updateAccount(account: com.example.quota.domain.model.Account) {}
+            override suspend fun deleteAccount(id: Long) {}
+            override suspend fun adjustBalance(accountId: Long, delta: com.example.quota.domain.model.Money) {
+                accountsFlow.value = accountsFlow.value.map {
+                    if (it.id == accountId) it.copy(balance = it.balance + delta) else it
+                }
+            }
+            override suspend fun transferBetweenAccounts(fromAccountId: Long, toAccountId: Long, amount: com.example.quota.domain.model.Money) {}
+        }
+
+        val withAccounts = UpdateActivePeriodSettingsUseCase(
+            periodRepo, transactionRepo, regularPaymentRepo, guard, accountRepo
+        )
+
+        // syncDefaultAccount = true: balance 1000 -> 1300 adjusts default account by +300, leaves savings untouched
+        withAccounts(1300, tomorrow, RolloverMode.BURN, syncDefaultAccount = true)
+        assertEquals(1300, accountRepo.getAccountById(1L)?.balance)
+        assertEquals(5000, accountRepo.getAccountById(2L)?.balance)
+
+        // syncDefaultAccount = false: does NOT adjust default account again
+        withAccounts(900, tomorrow, RolloverMode.BURN, syncDefaultAccount = false)
+        assertEquals(1300, accountRepo.getAccountById(1L)?.balance)
+        assertEquals(5000, accountRepo.getAccountById(2L)?.balance)
+    }
 }
+

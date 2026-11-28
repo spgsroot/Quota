@@ -141,9 +141,12 @@ fun GoalsScreen(
                     goal = goal,
                     availableAmount = state.availableAmount,
                     onDismiss = { viewModel.handleEvent(GoalsEvent.DismissTransferSheet) },
-                    onConfirm = { amount ->
-                        viewModel.handleEvent(GoalsEvent.ConfirmTransfer(amount))
-                    }
+                    onConfirm = { amount, accountId ->
+                        viewModel.handleEvent(GoalsEvent.ConfirmTransfer(amount, accountId))
+                    },
+                    accounts = state.accounts,
+                    initialAccountId = state.selectedAccountId,
+                    isSaving = state.isTransferSaving
                 )
             }
         }

@@ -3,13 +3,16 @@ package com.example.quota.domain.usecase
 import com.example.quota.domain.model.Money
 import com.example.quota.domain.model.Period
 import com.example.quota.domain.model.RolloverMode
+import com.example.quota.domain.repository.AccountRepository
 import com.example.quota.domain.repository.PeriodRepository
+import com.example.quota.domain.repository.getDefaultAccount
 import com.example.quota.domain.util.BudgetCalculator
 import kotlinx.coroutines.flow.first
 
 class CreatePeriodUseCase(
     private val periodRepository: PeriodRepository,
-    private val budgetMutationGuard: BudgetMutationGuard
+    private val budgetMutationGuard: BudgetMutationGuard,
+    private val accountRepository: AccountRepository? = null
 ) {
     suspend operator fun invoke(
         totalAmount: Money,
@@ -41,6 +44,11 @@ class CreatePeriodUseCase(
             )
 
             periodRepository.createPeriod(newPeriod)
+
+            val defaultAccount = accountRepository?.getDefaultAccount()
+            if (defaultAccount != null && defaultAccount.balance != totalAmount) {
+                accountRepository.updateAccount(defaultAccount.copy(balance = totalAmount))
+            }
         }
     }
 

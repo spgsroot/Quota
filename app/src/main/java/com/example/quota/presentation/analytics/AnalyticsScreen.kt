@@ -2,6 +2,7 @@
 
 package com.example.quota.presentation.analytics
 
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,49 +19,70 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.quota.R
+import com.example.quota.core.components.categoryNameToEmoji
+import com.example.quota.core.components.categoryNameToStringResource
 import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Category
 import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.INTERNAL_CATEGORY_BALANCE_ADJUSTMENT
-import com.example.quota.domain.model.INTERNAL_CATEGORY_GOAL
-import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME
-import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_DISTRIBUTED
-import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_TODAY
 import com.example.quota.domain.model.PREDEFINED_CATEGORIES
 import com.example.quota.domain.model.Transaction
+import com.example.quota.domain.usecase.LlmExportReport
+import com.example.quota.domain.usecase.LlmExportScope
 import com.example.quota.presentation.common.formatMoney
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -73,6 +95,10 @@ fun AnalyticsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val copiedToastMessage = stringResource(R.string.llm_copied_toast)
 
     LaunchedEffect(Unit) {
         viewModel.effect.collect { effect ->
@@ -81,6 +107,12 @@ fun AnalyticsScreen(
                     snackbarHostState.showSnackbar(effect.message)
                 }
             }
+        }
+    }
+
+    LaunchedEffect(state.selectedTab) {
+        if (state.selectedTab == AnalyticsTab.AI_INSIGHTS) {
+            viewModel.handleEvent(AnalyticsEvent.RefreshLlmExport)
         }
     }
 
@@ -104,70 +136,72 @@ fun AnalyticsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Period Filter Tabs
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val standardFilters = listOf(
-                    PeriodFilter.CURRENT_PERIOD,
-                    PeriodFilter.DAY,
-                    PeriodFilter.LAST_7_DAYS,
-                    PeriodFilter.LAST_MONTH
-                )
-                standardFilters.forEach { filter ->
-                    val isSelected = state.selectedPeriodFilter == filter
-                    val text = when (filter) {
-                        PeriodFilter.DAY -> stringResource(R.string.day)
-                        PeriodFilter.LAST_7_DAYS -> stringResource(R.string.week)
-                        PeriodFilter.LAST_MONTH -> stringResource(R.string.month)
-                        PeriodFilter.CURRENT_PERIOD -> stringResource(R.string.current_period)
-                        else -> ""
-                    }
-                    Text(
-                        text = text,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .clickable { viewModel.handleEvent(AnalyticsEvent.SelectPeriodFilter(filter)) }
-                    )
-                }
-
-                val isCustomActive = state.selectedPeriodFilter == PeriodFilter.CUSTOM
-                val rangeText = remember(state.customPeriodStart, state.customPeriodEnd) {
-                    val sdf = SimpleDateFormat("dd.MM", Locale.getDefault())
-                    val startStr = state.customPeriodStart?.let { sdf.format(Date(it)) } ?: ""
-                    val endStr = state.customPeriodEnd?.let { sdf.format(Date(it)) } ?: ""
-                    if (startStr.isNotEmpty() && endStr.isNotEmpty()) "$startStr–$endStr" else ""
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .clickable { viewModel.handleEvent(AnalyticsEvent.ShowCustomPeriodStartDialog) }
+            // Period Filter Tabs (shown for Categories and Dynamics tabs)
+            if (state.selectedTab != AnalyticsTab.AI_INSIGHTS) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DateRange,
-                        contentDescription = stringResource(R.string.select_period),
-                        tint = if (isCustomActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                    val standardFilters = listOf(
+                        PeriodFilter.CURRENT_PERIOD,
+                        PeriodFilter.DAY,
+                        PeriodFilter.LAST_7_DAYS,
+                        PeriodFilter.LAST_MONTH
                     )
-                    if (isCustomActive && rangeText.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                    standardFilters.forEach { filter ->
+                        val isSelected = state.selectedPeriodFilter == filter
+                        val text = when (filter) {
+                            PeriodFilter.DAY -> stringResource(R.string.day)
+                            PeriodFilter.LAST_7_DAYS -> stringResource(R.string.week)
+                            PeriodFilter.LAST_MONTH -> stringResource(R.string.month)
+                            PeriodFilter.CURRENT_PERIOD -> stringResource(R.string.current_period)
+                            else -> ""
+                        }
                         Text(
-                            text = rangeText,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            text = text,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .clickable { viewModel.handleEvent(AnalyticsEvent.SelectPeriodFilter(filter)) }
                         )
                     }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                    val isCustomActive = state.selectedPeriodFilter == PeriodFilter.CUSTOM
+                    val rangeText = remember(state.customPeriodStart, state.customPeriodEnd) {
+                        val sdf = SimpleDateFormat("dd.MM", Locale.getDefault())
+                        val startStr = state.customPeriodStart?.let { sdf.format(Date(it)) } ?: ""
+                        val endStr = state.customPeriodEnd?.let { sdf.format(Date(it)) } ?: ""
+                        if (startStr.isNotEmpty() && endStr.isNotEmpty()) "$startStr–$endStr" else ""
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .clickable { viewModel.handleEvent(AnalyticsEvent.ShowCustomPeriodStartDialog) }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = stringResource(R.string.select_period),
+                            tint = if (isCustomActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (isCustomActive && rangeText.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = rangeText,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             // Analytics Tabs
             Row(
@@ -186,7 +220,7 @@ fun AnalyticsScreen(
                             text = when (tab) {
                                 AnalyticsTab.CATEGORIES -> stringResource(R.string.categories)
                                 AnalyticsTab.DYNAMICS -> stringResource(R.string.dynamics)
-                                AnalyticsTab.AI_INSIGHTS -> stringResource(R.string.ai_insights_title)
+                                AnalyticsTab.AI_INSIGHTS -> stringResource(R.string.llm_tab_title)
                             },
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 16.sp,
@@ -214,7 +248,7 @@ fun AnalyticsScreen(
             }
 
             when {
-                state.isLoading -> {
+                state.isLoading && state.selectedTab != AnalyticsTab.AI_INSIGHTS -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -231,15 +265,39 @@ fun AnalyticsScreen(
                             transactions = state.transactions,
                             incomeTransactions = state.incomeTransactions,
                             goalTransferTransactions = state.goalTransferTransactions,
-                            settlements = state.settlements
+                            settlements = state.settlements,
+                            accounts = state.accounts
                         )
                         AnalyticsTab.DYNAMICS -> DynamicsTab(
                             transactions = state.transactions,
                             incomeTransactions = state.incomeTransactions,
                             goalTransferTransactions = state.goalTransferTransactions,
-                            settlements = state.settlements
+                            settlements = state.settlements,
+                            accounts = state.accounts
                         )
-                        AnalyticsTab.AI_INSIGHTS -> AiInsightsTab(state.aiInsight)
+                        AnalyticsTab.AI_INSIGHTS -> LlmExportTab(
+                            report = state.llmExportReport,
+                            scope = state.llmExportScope,
+                            includePrompt = state.llmIncludePrompt,
+                            isLoading = state.isLlmExportLoading,
+                            onSelectScope = { viewModel.handleEvent(AnalyticsEvent.SelectLlmScope(it)) },
+                            onToggleIncludePrompt = { viewModel.handleEvent(AnalyticsEvent.ToggleLlmIncludePrompt(it)) },
+                            onCopy = { text ->
+                                clipboardManager.setText(AnnotatedString(text))
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(copiedToastMessage)
+                                }
+                            },
+                            onShare = { text ->
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                    type = "text/plain"
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(sendIntent, null))
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -269,7 +327,8 @@ private fun CategoriesTab(
     transactions: List<Transaction>,
     incomeTransactions: List<Transaction>,
     goalTransferTransactions: List<Transaction>,
-    settlements: List<DailySettlement>
+    settlements: List<DailySettlement>,
+    accounts: List<Account>
 ) {
     val userTransactions = transactions.filter { it.category != INTERNAL_CATEGORY_BALANCE_ADJUSTMENT }
     val total = userTransactions.sumOf { it.amount }.toDouble()
@@ -279,6 +338,22 @@ private fun CategoriesTab(
             val sum = userTransactions.filter { it.category == category.name }.sumOf { it.amount }.toDouble()
             category to sum
         }.sortedByDescending { it.second }
+    }
+    val accountsById = remember(accounts) { accounts.associateBy { it.id } }
+    val accountSums = remember(userTransactions, accounts) {
+        accounts.map { account ->
+            val sum = userTransactions
+                .filter { it.accountId == account.id }
+                .sumOf { it.amount }
+                .toDouble()
+            account to sum
+        }.sortedByDescending { it.second }
+    }
+    val unassignedSum = remember(userTransactions, accountsById) {
+        userTransactions
+            .filter { it.accountId == null || it.accountId !in accountsById }
+            .sumOf { it.amount }
+            .toDouble()
     }
 
     LazyColumn(
@@ -297,10 +372,10 @@ private fun CategoriesTab(
         if (goalTransferTotal > 0) {
             item {
                 Text(
-                text = stringResource(
-                    R.string.goal_allocations_total,
-                    goalTransferTotal.formatMoney()
-                ),
+                    text = stringResource(
+                        R.string.goal_allocations_total,
+                        goalTransferTotal.formatMoney()
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -310,6 +385,36 @@ private fun CategoriesTab(
 
         items(categorySums) { (category, sum) ->
             CategoryRow(category = category, sum = sum, total = total)
+        }
+
+        if ((accountSums.isNotEmpty() || unassignedSum > 0) && total > 0) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.spending_by_accounts),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(accountSums, key = { "acc_${it.first.id}" }) { (account, sum) ->
+                AccountSpendingRow(
+                    icon = account.icon,
+                    name = account.name,
+                    sum = sum,
+                    total = total
+                )
+            }
+            if (unassignedSum > 0) {
+                item(key = "acc_unassigned") {
+                    AccountSpendingRow(
+                        icon = "📁",
+                        name = stringResource(R.string.no_account),
+                        sum = unassignedSum,
+                        total = total
+                    )
+                }
+            }
         }
 
         if (transactions.isNotEmpty() || incomeTransactions.isNotEmpty()) {
@@ -341,6 +446,57 @@ private fun CategoriesTab(
 }
 
 @Composable
+private fun AccountSpendingRow(icon: String, name: String, sum: Double, total: Double) {
+    val percentage = if (total > 0) (sum / total).toFloat().coerceIn(0f, 1f) else 0f
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = icon,
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text(
+                    text = name,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.category_sum_format, sum.formatMoney(), (percentage * 100).toInt()),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .background(MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(percentage)
+                    .height(6.dp)
+                    .background(MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small)
+            )
+        }
+    }
+}
+
+@Composable
 private fun CategoryRow(category: Category, sum: Double, total: Double) {
     val percentage = if (total > 0) (sum / total).toFloat() else 0f
     val emoji = categoryNameToEmoji(category.name)
@@ -357,11 +513,11 @@ private fun CategoryRow(category: Category, sum: Double, total: Double) {
                     fontSize = 20.sp,
                     modifier = Modifier.padding(end = 8.dp)
                 )
-        Text(
-            text = categoryNameToStringResource(category.name),
-            color = MaterialTheme.colorScheme.onBackground,
-            fontSize = 16.sp
-        )
+                Text(
+                    text = categoryNameToStringResource(category.name),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 16.sp
+                )
             }
             Text(
                 text = stringResource(R.string.category_sum_format, sum.formatMoney(), (percentage * 100).toInt()),
@@ -391,8 +547,10 @@ private fun DynamicsTab(
     transactions: List<Transaction>,
     incomeTransactions: List<Transaction>,
     goalTransferTransactions: List<Transaction>,
-    settlements: List<DailySettlement>
+    settlements: List<DailySettlement>,
+    accounts: List<Account>
 ) {
+    val accountsById = remember(accounts) { accounts.associateBy { it.id } }
     val goalTransferTotal = goalTransferTransactions.sumOf { it.amount }.toDouble()
     val chartTransactions = transactions.filter { it.category != INTERNAL_CATEGORY_BALANCE_ADJUSTMENT }
     val dailySums = remember(chartTransactions) {
@@ -483,7 +641,10 @@ private fun DynamicsTab(
             }
 
             items((transactions + incomeTransactions + goalTransferTransactions).sortedByDescending { it.timestamp }) { transaction ->
-                TransactionRow(transaction)
+                TransactionRow(
+                    transaction = transaction,
+                    account = transaction.accountId?.let { accountsById[it] }
+                )
             }
 
             if (settlements.isNotEmpty()) {
@@ -506,10 +667,15 @@ private fun DynamicsTab(
 }
 
 @Composable
-private fun TransactionRow(transaction: Transaction) {
+private fun TransactionRow(
+    transaction: Transaction,
+    account: Account? = null
+) {
     val emoji = categoryNameToEmoji(transaction.category)
     val dateFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    
+    val timeText = dateFormat.format(Date(transaction.timestamp))
+    val metaText = if (account != null) "${account.icon} ${account.name} · $timeText" else timeText
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -549,9 +715,9 @@ private fun TransactionRow(transaction: Transaction) {
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = dateFormat.format(Date(transaction.timestamp)),
+                text = metaText,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp
+                fontSize = 11.sp
             )
         }
     }
@@ -597,16 +763,186 @@ private fun SettlementRow(settlement: DailySettlement) {
 }
 
 @Composable
-private fun AiInsightsTab(insight: String?) {
-    Box(
+private fun LlmExportTab(
+    report: LlmExportReport?,
+    scope: LlmExportScope,
+    includePrompt: Boolean,
+    isLoading: Boolean,
+    onSelectScope: (LlmExportScope) -> Unit,
+    onToggleIncludePrompt: (Boolean) -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit
+) {
+    Column(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = insight ?: stringResource(R.string.ai_insights_placeholder),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 16.sp
+            text = stringResource(R.string.llm_export_title),
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
         )
+        Text(
+            text = stringResource(R.string.llm_export_description),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+
+        // Scope toggle pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                LlmExportScope.ALL_HISTORY to stringResource(R.string.llm_scope_all),
+                LlmExportScope.CURRENT_PERIOD to stringResource(R.string.llm_scope_current)
+            ).forEach { (option, label) ->
+                val selected = scope == option
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface
+                        )
+                        .clickable { onSelectScope(option) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+
+        // Include prompt switch
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.llm_include_prompt),
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = includePrompt,
+                onCheckedChange = onToggleIncludePrompt
+            )
+        }
+
+        if (report != null) {
+            Text(
+                text = stringResource(
+                    R.string.llm_stats_format,
+                    report.accountCount,
+                    report.transactionCount,
+                    report.subscriptionCount
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+        }
+
+        // Action buttons: Copy & Share
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { report?.text?.let(onCopy) },
+                enabled = report != null && !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.weight(1.4f)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.llm_copy_button),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            OutlinedButton(
+                onClick = { report?.text?.let(onShare) },
+                enabled = report != null && !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.llm_share_button),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.llm_preview_label),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        // Scrollable preview card
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            if (isLoading && report == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                SelectionContainer {
+                    Text(
+                        text = report?.text ?: "",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -657,47 +993,6 @@ private fun CustomDatePickerDialog(
         }
     ) {
         DatePicker(state = datePickerState)
-    }
-}
-
-private fun categoryNameToEmoji(name: String): String {
-    return when (name) {
-        "Food" -> "🍔"
-        "Transport" -> "🚌"
-        "Shopping" -> "🛍"
-        "Entertainment" -> "🎬"
-        "Clothing" -> "👕"
-        "Health" -> "🏥"
-        "Bills" -> "📚"
-        "Subscriptions" -> "📰"
-        INTERNAL_CATEGORY_GOAL -> "🎯"
-        INTERNAL_CATEGORY_BALANCE_ADJUSTMENT -> "⚖️"
-        INTERNAL_CATEGORY_INCOME,
-        INTERNAL_CATEGORY_INCOME_TODAY -> "💰"
-        INTERNAL_CATEGORY_INCOME_DISTRIBUTED -> "📅"
-        "Other" -> "🔧"
-        else -> "📁"
-    }
-}
-
-@Composable
-private fun categoryNameToStringResource(name: String): String {
-    return when (name) {
-        "Food" -> stringResource(R.string.category_food)
-        "Transport" -> stringResource(R.string.category_transport)
-        "Shopping" -> stringResource(R.string.category_shopping)
-        "Entertainment" -> stringResource(R.string.category_entertainment)
-        "Clothing" -> stringResource(R.string.category_clothing)
-        "Health" -> stringResource(R.string.category_health)
-        "Bills" -> stringResource(R.string.category_bills)
-        "Subscriptions" -> stringResource(R.string.category_subscriptions)
-        INTERNAL_CATEGORY_GOAL -> stringResource(R.string.goal)
-        INTERNAL_CATEGORY_BALANCE_ADJUSTMENT -> stringResource(R.string.balance_adjustment)
-        INTERNAL_CATEGORY_INCOME,
-        INTERNAL_CATEGORY_INCOME_TODAY -> stringResource(R.string.top_up_today)
-        INTERNAL_CATEGORY_INCOME_DISTRIBUTED -> stringResource(R.string.top_up_distributed)
-        "Other" -> stringResource(R.string.category_other)
-        else -> name
     }
 }
 

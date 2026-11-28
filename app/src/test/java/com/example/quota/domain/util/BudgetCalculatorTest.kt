@@ -412,6 +412,37 @@ class BudgetCalculatorTest {
         assertEquals(noSettlementSnapshot.todayRemainingAmount, snapshot.todayRemainingAmount)
     }
 
+    @Test
+    fun `savings account transactions and subscriptions do not affect main budget snapshot`() {
+        val period = makePeriod(totalAmount = 10_000, endDate = tomorrowMillis)
+        val transactions = listOf(
+            makeTransaction(amount = 1_000, type = TransactionType.EXPENSE, timestamp = todayMillis).copy(accountId = 1L),
+            makeTransaction(amount = 4_500, type = TransactionType.EXPENSE, timestamp = todayMillis).copy(accountId = 2L),
+            makeTransaction(amount = 3_000, type = TransactionType.INCOME, timestamp = todayMillis, category = INTERNAL_CATEGORY_INCOME_TODAY).copy(accountId = 2L),
+            makeTransaction(amount = 2_000, type = TransactionType.GOAL_TRANSFER, timestamp = todayMillis).copy(accountId = 2L)
+        )
+        val regularPayments = listOf(
+            makeRegularPayment(amount = 500).copy(id = 1L, accountId = 1L),
+            makeRegularPayment(amount = 1_500).copy(id = 2L, accountId = 2L)
+        )
+
+        val snapshot = BudgetCalculator.calculateSnapshot(
+            period = period,
+            transactions = transactions,
+            regularPayments = regularPayments,
+            settlements = emptyList(),
+            currentDate = today,
+            defaultAccountId = 1L
+        )
+
+        // Only default account (id=1L) expense (1000) and subscription (500) count against 10_000 main budget
+        assertEquals(1_000, snapshot.expenses)
+        assertEquals(0, snapshot.incomes)
+        assertEquals(0, snapshot.goalTransfers)
+        assertEquals(500, snapshot.regularPaymentDeduction)
+        assertEquals(8_500, snapshot.remainingAmount)
+    }
+
     private fun makePeriod(
         totalAmount: Money = 0,
         startDate: Long = todayMillis,

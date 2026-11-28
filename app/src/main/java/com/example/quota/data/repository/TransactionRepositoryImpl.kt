@@ -29,6 +29,10 @@ class TransactionRepositoryImpl(
         return transactionDao.getByPeriodId(periodId)
     }
 
+    override fun getAllTransactions(): Flow<List<Transaction>> {
+        return transactionDao.getAllTransactions()
+    }
+
     override suspend fun getSumByType(periodId: Long, type: TransactionType): Money {
         return transactionDao.getSumByPeriodIdAndType(periodId, type.name)
     }

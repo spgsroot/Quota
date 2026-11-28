@@ -3,6 +3,7 @@ package com.example.quota.presentation.main
 import androidx.lifecycle.viewModelScope
 import com.example.quota.R
 import com.example.quota.di.AppContainer
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Category
 import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_DISTRIBUTED
@@ -14,6 +15,7 @@ import com.example.quota.domain.model.BudgetSnapshot
 import com.example.quota.domain.usecase.AddTransactionUseCase
 import com.example.quota.presentation.common.BaseViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import com.example.quota.presentation.common.PreviewResult
 import com.example.quota.presentation.common.TransactionPreviewCalculator
 import com.example.quota.presentation.common.mapDomainErrorToMessage
@@ -30,13 +32,36 @@ class MainViewModel(
     private val applyDaySettlementUseCase: suspend (Long, Long, DaySettlementMode) -> Long = { p, d, m ->
         AppContainer.applyDaySettlementUseCase(p, d, m)
     },
+    private val accountsFlow: Flow<List<Account>> = runCatching { AppContainer.accountRepository.getAllAccounts() }.getOrElse { flowOf(emptyList()) },
     private val getString: (Int) -> String = { AppContainer.context.getString(it) },
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val mapDomainError: (String?) -> String = { mapDomainErrorToMessage(AppContainer.context, it) },
     initialState: MainState = MainState()
 ) : BaseViewModel<MainState, MainEvent, MainEffect>(initialState) {
 
+    private var lastDefaultAccountId: Long? = null
+
     init {
+        viewModelScope.launch {
+            accountsFlow.collect { accounts ->
+                val newDefaultId = accounts.firstOrNull { it.isDefault }?.id
+                    ?: accounts.firstOrNull()?.id
+                val defaultChanged = newDefaultId != lastDefaultAccountId
+                lastDefaultAccountId = newDefaultId
+                updateState {
+                    val currentValid = selectedAccountId?.takeIf { id -> accounts.any { it.id == id } }
+                    val resolvedId = if (defaultChanged) {
+                        newDefaultId
+                    } else {
+                        currentValid ?: newDefaultId
+                    }
+                    copy(
+                        accounts = accounts,
+                        selectedAccountId = resolvedId
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             budgetSnapshotFlow.collect { snapshot ->
                 if (snapshot != null) {
@@ -160,10 +185,20 @@ class MainViewModel(
                 }
             }
             is MainEvent.SelectCategory -> {
-                saveExpense(event.category, event.note)
+                saveExpense(
+                    category = event.category,
+                    note = event.note,
+                    accountId = event.accountId ?: state.value.selectedAccountId,
+                    amountOverride = event.amountOverride
+                )
+            }
+            is MainEvent.SelectAccount -> {
+                updateState { copy(selectedAccountId = event.accountId) }
             }
             is MainEvent.DismissCategorySheet -> {
-                updateState { copy(isCategorySheetVisible = false) }
+                if (!state.value.isExpenseSaving) {
+                    updateState { copy(isCategorySheetVisible = false) }
+                }
             }
             is MainEvent.SetNote -> {
                 updateState { copy(note = event.note) }
@@ -234,6 +269,7 @@ class MainViewModel(
         val topUpAmount = state.value.pendingTopUpAmount
         val topUpNote = state.value.topUpComment.ifBlank { null }
         val topUpMode = state.value.pendingTopUpMode
+        val targetAccountId = state.value.selectedAccountId
         updateState { copy(isTopUpSaving = true) }
         viewModelScope.launch {
             try {
@@ -253,12 +289,15 @@ class MainViewModel(
                             category = category,
                             note = topUpNote,
                             timestamp = nowMillis(),
-                            type = TransactionType.INCOME
+                            type = TransactionType.INCOME,
+                            accountId = targetAccountId
                         )
                             addTransaction(transaction)
                         updateState {
+                            val defaultId = accounts.firstOrNull { it.isDefault }?.id ?: selectedAccountId
                             copy(
                                 inputAmount = "0",
+                                selectedAccountId = defaultId,
                                 isTopUpDialogVisible = false,
                                 pendingTopUpAmount = 0.0,
                                 topUpComment = "",
@@ -316,10 +355,17 @@ class MainViewModel(
         }
     }
 
-    private fun saveExpense(category: Category, note: String) {
+    private fun saveExpense(
+        category: Category,
+        note: String,
+        accountId: Long?,
+        amountOverride: Int? = null
+    ) {
+        if (state.value.isExpenseSaving) return
+        updateState { copy(isExpenseSaving = true) }
         viewModelScope.launch {
             try {
-                val amount = state.value.inputAmount.parseMoneyInput() ?: 0
+                val amount = amountOverride ?: state.value.inputAmount.parseMoneyInput() ?: 0
                 val snapshot = budgetSnapshotFlow.first()
                 when {
                     snapshot == null -> showPeriodError(
@@ -336,15 +382,19 @@ class MainViewModel(
                             category = category.name,
                             note = note.ifBlank { null },
                             timestamp = nowMillis(),
-                            type = TransactionType.EXPENSE
+                            type = TransactionType.EXPENSE,
+                            accountId = accountId
                         )
                         try {
-                        addTransaction(transaction)
+                            addTransaction(transaction)
                             updateState {
+                                val defaultId = accounts.firstOrNull { it.isDefault }?.id ?: accountId ?: selectedAccountId
                                 copy(
                                     inputAmount = "0",
                                     selectedCategory = category,
+                                    selectedAccountId = defaultId,
                                     isCategorySheetVisible = false,
+                                    isExpenseSaving = false,
                                     transactionMode = TransactionMode.EXPENSE,
                                     previewResult = recomputePreview(
                                         todayRemainingAmount = todayRemainingAmount,
@@ -357,23 +407,25 @@ class MainViewModel(
                             }
                             sendEffect(MainEffect.ShowToast(getString(R.string.note)))
                         } catch (e: CancellationException) {
+                            updateState { copy(isExpenseSaving = false) }
                             throw e
                         } catch (e: IllegalArgumentException) {
-                            updateState { copy(isCategorySheetVisible = false) }
+                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
                             sendEffect(MainEffect.ShowToast(mapDomainError(e.message)))
                         } catch (e: IllegalStateException) {
-                            updateState { copy(isCategorySheetVisible = false) }
+                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
                             sendEffect(MainEffect.ShowToast(mapDomainError(e.message)))
                         } catch (_: Exception) {
-                            updateState { copy(isCategorySheetVisible = false) }
+                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
                             sendEffect(MainEffect.ShowToast(getString(R.string.error_transaction_generic)))
                         }
                     }
                 }
             } catch (e: CancellationException) {
+                updateState { copy(isExpenseSaving = false) }
                 throw e
             } catch (_: Exception) {
-                updateState { copy(isCategorySheetVisible = false) }
+                updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
                 sendEffect(MainEffect.ShowToast(getString(R.string.error_transaction_generic)))
             }
         }
@@ -383,6 +435,7 @@ class MainViewModel(
         updateState {
             copy(
                 isCategorySheetVisible = false,
+                isExpenseSaving = false,
                 isTopUpDialogVisible = false,
                 pendingTopUpAmount = 0.0,
                 topUpComment = "",

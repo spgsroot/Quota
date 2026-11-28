@@ -123,4 +123,86 @@
     <string name="settlements_header">Остатки</string>
     <string name="settlement_distributed_label">Остаток распределён</string>
     <string name="settlement_carried_label">Остаток перенесён на день</string>
+
+    <!-- Accounts -->
+    <string name="accounts">Счета</string>
+    <string name="default_account_name">Основной счёт</string>
+    <string name="total_on_accounts">Всего на счетах</string>
+    <string name="accounts_budget_diff">Остаток бюджета: %1$s</string>
+    <string name="sync_budget_to_accounts">Синхронизировать бюджет</string>
+    <string name="budget_synced">Бюджет синхронизирован со счетами</string>
+    <string name="add_account">Добавить счёт</string>
+    <string name="edit_account">Редактировать счёт</string>
+    <string name="account_name">Название счёта</string>
+    <string name="account_balance">Остаток на счёте</string>
+    <string name="account_icon">Иконка</string>
+    <string name="account_default_label">Основной</string>
+    <string name="account_default_budget_label">Основной · бюджет</string>
+    <string name="account_savings_label">Накопления</string>
+    <string name="main_budget_account_label">Основной счёт (бюджет)</string>
+    <string name="savings_total_label">Накопления</string>
+    <string name="set_as_default_account">Сделать основным счётом</string>
+    <string name="set_as_default_account_hint">Основной баланс и дневной лимит списываются с этого счёта. Остальные счета работают как накопления.</string>
+    <string name="empty_accounts">Счетов пока нет. Добавьте счета, чтобы видеть, где и сколько денег лежит.</string>
+    <string name="create_account">Создать счёт</string>
+    <string name="account_created">Счёт создан</string>
+    <string name="account_updated">Счёт обновлён</string>
+    <string name="account_deleted">Счёт удалён</string>
+    <string name="transfer_between_accounts">Перевод между счетами</string>
+    <string name="from_account">Со счёта</string>
+    <string name="to_account">На счёт</string>
+    <string name="account_transfer_done">Перевод между счетами выполнен</string>
+    <string name="error_same_account">Выберите два разных счёта</string>
+    <string name="error_account_not_found">Счёт не найден</string>
+    <string name="error_account_name_empty">Введите название счёта</string>
+    <string name="no_account">Без счёта</string>
+    <string name="edit">Изменить</string>
+    <string name="create">Создать</string>
+    <string name="expense_from_account">Откуда списание</string>
+    <string name="expense_cost">Стоимость</string>
+    <string name="confirm_expense">Списать %1$s</string>
+    <string name="top_up_to_account">На какой счёт</string>
+    <string name="spending_by_accounts">Траты по счетам</string>
+    <string name="confirm_delete_account_title">Удалить счёт?</string>
+    <string name="confirm_delete_account_message">Счёт «%1$s» будет удалён. Прошлые транзакции останутся в истории.</string>
+
+    <!-- Subscriptions / Regular Payments -->
+    <string name="subscriptions">Подписки</string>
+    <string name="monthly_subscriptions_total">Активные подписки: %1$s</string>
+    <string name="subscriptions_budget_hint">Активные подписки автоматически вычитаются из бюджета периода при расчёте дневного лимита.</string>
+    <string name="add_subscription">Добавить подписку</string>
+    <string name="edit_subscription">Редактировать подписку</string>
+    <string name="subscription_name">Название подписки</string>
+    <string name="subscription_cost">Стоимость</string>
+    <string name="subscription_frequency">Периодичность</string>
+    <string name="frequency_monthly">Ежемесячно</string>
+    <string name="frequency_weekly">Еженедельно</string>
+    <string name="frequency_daily">Ежедневно</string>
+    <string name="billing_day_label">День списания (1–31)</string>
+    <string name="billing_day_short">%1$d числа</string>
+    <string name="subscription_active">Активна</string>
+    <string name="subscription_paused">Пауза</string>
+    <string name="empty_subscriptions">Подписок пока нет. Добавьте регулярные ежемесячные траты, чтобы настроить их учёт.</string>
+    <string name="create_subscription">Добавить подписку</string>
+    <string name="subscription_created">Подписка добавлена</string>
+    <string name="subscription_updated">Подписка обновлена</string>
+    <string name="subscription_deleted">Подписка удалена</string>
+    <string name="charge_now">Списать сейчас</string>
+    <string name="subscription_charged">Подписка списана</string>
+    <string name="error_subscription_name_empty">Введите название подписки</string>
+    <string name="confirm_delete_subscription_title">Удалить подписку?</string>
+    <string name="confirm_delete_subscription_message">Подписка «%1$s» будет удалена.</string>
+
+    <!-- LLM Export -->
+    <string name="llm_tab_title">LLM</string>
+    <string name="llm_export_title">Экспорт для LLM</string>
+    <string name="llm_export_description">Скопируйте остатки средств, счета, подписки и всю историю трат, чтобы отправить в ChatGPT, Claude или Gemini.</string>
+    <string name="llm_copy_button">Скопировать для LLM</string>
+    <string name="llm_share_button">Отправить</string>
+    <string name="llm_copied_toast">Скопировано в буфер обмена для LLM</string>
+    <string name="llm_scope_all">Вся история</string>
+    <string name="llm_scope_current">Текущий период</string>
+    <string name="llm_include_prompt">Добавить промпт для анализа</string>
+    <string name="llm_preview_label">Предпросмотр текста</string>
+    <string name="llm_stats_format">Счета: %1$d · Операции: %2$d · Подписки: %3$d</string>
 </resources>

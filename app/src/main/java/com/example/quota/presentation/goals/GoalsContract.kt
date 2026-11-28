@@ -1,13 +1,17 @@
 package com.example.quota.presentation.goals
 
+import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Goal
 
 data class GoalsState(
     val goals: List<Goal> = emptyList(),
+    val accounts: List<Account> = emptyList(),
+    val selectedAccountId: Long? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val showAddDialog: Boolean = false,
     val showTransferSheet: Boolean = false,
+    val isTransferSaving: Boolean = false,
     val selectedGoalId: Long? = null,
     val availableAmount: Double = 0.0
 )
@@ -25,7 +29,7 @@ sealed class GoalsEvent {
 
     data class TransferToGoalClicked(val goalId: Long) : GoalsEvent()
     object DismissTransferSheet : GoalsEvent()
-    data class ConfirmTransfer(val amount: String) : GoalsEvent()
+    data class ConfirmTransfer(val amount: String, val accountId: Long? = null) : GoalsEvent()
     data class DeleteGoal(val goalId: Long) : GoalsEvent()
 }
 

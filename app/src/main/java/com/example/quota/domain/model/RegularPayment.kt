@@ -10,5 +10,7 @@ data class RegularPayment(
     val category: String,
     val frequency: Frequency,
     val startDate: Long,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val accountId: Long? = null,
+    val billingDay: Int = 1
 )

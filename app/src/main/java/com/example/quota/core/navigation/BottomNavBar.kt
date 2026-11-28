@@ -3,6 +3,7 @@ package com.example.quota.core.navigation
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Flag
@@ -23,6 +24,7 @@ import com.example.quota.R
 fun BottomNavBar(navController: NavHostController) {
     val items = listOf(
         BottomNavItem.Main,
+        BottomNavItem.Accounts,
         BottomNavItem.Analytics,
         BottomNavItem.Goals
     )
@@ -35,7 +37,8 @@ fun BottomNavBar(navController: NavHostController) {
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     ) {
         items.forEach { item ->
-            val selected = currentRoute == item.route
+            val selected = currentRoute == item.route ||
+                (item == BottomNavItem.Accounts && currentRoute == Screen.Subscriptions.route)
             NavigationBarItem(
                 icon = {
                     Icon(
@@ -75,6 +78,11 @@ private sealed class BottomNavItem(
         route = Screen.Main.route,
         icon = Icons.Filled.Home,
         titleRes = R.string.main
+    )
+    object Accounts : BottomNavItem(
+        route = Screen.Accounts.route,
+        icon = Icons.Filled.AccountBalanceWallet,
+        titleRes = R.string.accounts
     )
     object Analytics : BottomNavItem(
         route = Screen.Analytics.route,

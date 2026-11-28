@@ -198,4 +198,23 @@ class GoalsViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun `duplicate confirm transfer taps execute at most once`() = runTest(context = mainDispatcherRule.dispatcher) {
+        val goal = Goal(id = 1, name = "Vacation", targetAmount = 5000, currentAmount = 0, deadline = null, icon = null)
+        var transferCount = 0
+        val (viewModel, _) = createViewModel(
+            goals = listOf(goal),
+            selectedGoalId = goal.id,
+            transferToGoal = { _, _ -> transferCount++ }
+        )
+        advanceUntilIdle()
+
+        viewModel.handleEvent(GoalsEvent.ConfirmTransfer("1000"))
+        viewModel.handleEvent(GoalsEvent.ConfirmTransfer("1000"))
+        advanceUntilIdle()
+
+        assertEquals(1, transferCount)
+        assertFalse(viewModel.state.value.isTransferSaving)
+    }
 }

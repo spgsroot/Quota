@@ -8,4 +8,6 @@ interface RegularPaymentRepository {
     suspend fun update(payment: RegularPayment)
     suspend fun delete(id: Long)
     fun getActive(): Flow<List<RegularPayment>>
+    fun getAll(): Flow<List<RegularPayment>> = getActive()
+    suspend fun getById(id: Long): RegularPayment? = null
 }

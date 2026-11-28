@@ -123,4 +123,86 @@
     <string name="settlements_header">Settlements</string>
     <string name="settlement_distributed_label">Leftover distributed</string>
     <string name="settlement_carried_label">Leftover carried to day</string>
+
+    <!-- Accounts -->
+    <string name="accounts">Accounts</string>
+    <string name="default_account_name">Main account</string>
+    <string name="total_on_accounts">Total across accounts</string>
+    <string name="accounts_budget_diff">Budget remaining: %1$s</string>
+    <string name="sync_budget_to_accounts">Sync budget</string>
+    <string name="budget_synced">Budget synced to accounts</string>
+    <string name="add_account">Add account</string>
+    <string name="edit_account">Edit account</string>
+    <string name="account_name">Account name</string>
+    <string name="account_balance">Balance</string>
+    <string name="account_icon">Icon</string>
+    <string name="account_default_label">Default</string>
+    <string name="account_default_budget_label">Main · budget</string>
+    <string name="account_savings_label">Savings</string>
+    <string name="main_budget_account_label">Main account (budget)</string>
+    <string name="savings_total_label">Savings</string>
+    <string name="set_as_default_account">Set as default account</string>
+    <string name="set_as_default_account_hint">Main balance and daily limit are backed by this account. Other accounts act as savings.</string>
+    <string name="empty_accounts">No accounts yet. Add accounts to see where your money is stored.</string>
+    <string name="create_account">Create account</string>
+    <string name="account_created">Account created</string>
+    <string name="account_updated">Account updated</string>
+    <string name="account_deleted">Account deleted</string>
+    <string name="transfer_between_accounts">Transfer between accounts</string>
+    <string name="from_account">From account</string>
+    <string name="to_account">To account</string>
+    <string name="account_transfer_done">Transfer between accounts completed</string>
+    <string name="error_same_account">Choose two different accounts</string>
+    <string name="error_account_not_found">Account not found</string>
+    <string name="error_account_name_empty">Enter account name</string>
+    <string name="no_account">No account</string>
+    <string name="edit">Edit</string>
+    <string name="create">Create</string>
+    <string name="expense_from_account">Charge from</string>
+    <string name="expense_cost">Cost</string>
+    <string name="confirm_expense">Spend %1$s</string>
+    <string name="top_up_to_account">Credit to account</string>
+    <string name="spending_by_accounts">Spending by accounts</string>
+    <string name="confirm_delete_account_title">Delete account?</string>
+    <string name="confirm_delete_account_message">Account \"%1$s\" will be removed. Past transactions will stay in history.</string>
+
+    <!-- Subscriptions / Regular Payments -->
+    <string name="subscriptions">Subscriptions</string>
+    <string name="monthly_subscriptions_total">Active subscriptions: %1$s</string>
+    <string name="subscriptions_budget_hint">Active subscriptions are reserved from the period budget when calculating your daily limit.</string>
+    <string name="add_subscription">Add subscription</string>
+    <string name="edit_subscription">Edit subscription</string>
+    <string name="subscription_name">Subscription name</string>
+    <string name="subscription_cost">Cost</string>
+    <string name="subscription_frequency">Frequency</string>
+    <string name="frequency_monthly">Monthly</string>
+    <string name="frequency_weekly">Weekly</string>
+    <string name="frequency_daily">Daily</string>
+    <string name="billing_day_label">Billing day of month (1–31)</string>
+    <string name="billing_day_short">Day %1$d</string>
+    <string name="subscription_active">Active</string>
+    <string name="subscription_paused">Paused</string>
+    <string name="empty_subscriptions">No subscriptions yet. Add recurring monthly expenses to keep them under control.</string>
+    <string name="create_subscription">Add subscription</string>
+    <string name="subscription_created">Subscription added</string>
+    <string name="subscription_updated">Subscription updated</string>
+    <string name="subscription_deleted">Subscription deleted</string>
+    <string name="charge_now">Charge now</string>
+    <string name="subscription_charged">Subscription charged</string>
+    <string name="error_subscription_name_empty">Enter subscription name</string>
+    <string name="confirm_delete_subscription_title">Delete subscription?</string>
+    <string name="confirm_delete_subscription_message">Subscription \"%1$s\" will be removed.</string>
+
+    <!-- LLM Export -->
+    <string name="llm_tab_title">LLM</string>
+    <string name="llm_export_title">Export for LLM</string>
+    <string name="llm_export_description">Copy your balances, accounts, subscriptions, and full transaction history to paste into ChatGPT, Claude, or Gemini.</string>
+    <string name="llm_copy_button">Copy for LLM</string>
+    <string name="llm_share_button">Share</string>
+    <string name="llm_copied_toast">Copied to clipboard for LLM</string>
+    <string name="llm_scope_all">All history</string>
+    <string name="llm_scope_current">Current period</string>
+    <string name="llm_include_prompt">Include analysis prompt</string>
+    <string name="llm_preview_label">Export preview</string>
+    <string name="llm_stats_format">Accounts: %1$d · Operations: %2$d · Subscriptions: %3$d</string>
 </resources>
