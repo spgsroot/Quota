@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.core.theme.income
 import com.example.quota.presentation.main.TransactionMode
 
 @Composable
@@ -31,15 +31,15 @@ fun TransactionModeToggle(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         ToggleButton(
-            symbol = "-",
+            symbol = "−",
             isActive = currentMode == TransactionMode.EXPENSE,
-            activeColor = MaterialTheme.colorScheme.onBackground,
+            activeColor = MaterialTheme.colorScheme.primary,
             onClick = { onModeSelected(TransactionMode.EXPENSE) }
         )
         ToggleButton(
             symbol = "+",
             isActive = currentMode == TransactionMode.INCOME,
-            activeColor = IncomeGreen,
+            activeColor = MaterialTheme.colorScheme.income,
             onClick = { onModeSelected(TransactionMode.INCOME) }
         )
     }
@@ -57,7 +57,7 @@ private fun ToggleButton(
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(
-                if (isActive) MaterialTheme.colorScheme.surface else Color.Transparent
+                if (isActive) activeColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface
             )
             .clickable { onClick() },
         contentAlignment = Alignment.Center

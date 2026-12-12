@@ -17,6 +17,7 @@ import com.example.quota.domain.repository.TransactionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -171,6 +172,18 @@ class AccountsAndSubscriptionsUseCasesTest {
         env.addTransactionUseCase(
             Transaction(0, 1L, 500, "Food", null, 100L, TransactionType.EXPENSE, accountId = 99L)
         )
+    }
+
+    @Test
+    fun `split checks full budget and debits one transaction on one account`() = runBlocking {
+        val env = makeEnv(listOf(Account(id = 1L, name = "Card", balance = 10_000, isDefault = true)))
+        val tx = Transaction(0, 1L, 10_001, "Transport", "Trip", 100L, TransactionType.EXPENSE,
+            additionalCategories = listOf("Food", "Shopping"))
+        assertTrue(runCatching { env.addTransactionUseCase(tx) }.exceptionOrNull() is IllegalStateException)
+        env.addTransactionUseCase(tx.copy(amount = 101))
+        val saved = env.txRepo.getTransactionsByPeriod(1L).first().single()
+        assertEquals(mapOf("Transport" to 34, "Food" to 34, "Shopping" to 33), saved.categoryShares())
+        assertEquals(9899, env.accountRepo.getAccountById(1L)?.balance)
     }
 
     @Test

@@ -106,7 +106,7 @@ class BuildLlmExportUseCaseTest {
         accountId = 1L
     )
 
-    private fun createUseCase(): BuildLlmExportUseCase {
+    private fun createUseCase(currentPeriodTx: List<Transaction> = this.currentPeriodTx): BuildLlmExportUseCase {
         val periodRepo = object : PeriodRepository {
             override suspend fun createPeriod(period: Period): Long = 0L
             override suspend fun updatePeriod(period: Period) {}
@@ -165,6 +165,17 @@ class BuildLlmExportUseCaseTest {
             getBudgetSnapshotUseCase = snapshotUseCase,
             nowMillis = { now }
         )
+    }
+
+    @Test
+    fun `expense split contributes shares to totals and a single history entry`() = runBlocking {
+        val tx = currentPeriodTx.first().copy(amount = 101, additionalCategories = listOf("Transport"))
+        val report = createUseCase(listOf(tx, currentPeriodTx.last()))(LlmExportScope.CURRENT_PERIOD, false, "ru")
+        assertEquals(2, report.transactionCount)
+        assertTrue(report.text.contains("Всего расходов: 401"))
+        assertTrue(report.text.contains("- Еда: 51 ("))
+        assertTrue(report.text.contains("- Транспорт: 350 ("))
+        assertTrue(report.text.contains("Еда: 51, Транспорт: 50"))
     }
 
     @Test

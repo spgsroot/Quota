@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +48,9 @@ fun DashboardHeader(
         }
 
         Text(
-            text = stringResource(R.string.remaining_format, remainingAmount.formatWholeAmount(), remainingDays),
+            text = pluralStringResource(
+                R.plurals.remaining_format, remainingDays, remainingAmount.formatWholeAmount(), remainingDays
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )

@@ -10,18 +10,18 @@ import androidx.compose.ui.unit.dp
 /**
  * Quota logo: a donut-style circular chart merged with the letter Q.
  *
- * The ring forms the body of the Q, one sector is filled with the brand orange
+ * The ring forms the body of the Q, one sector is filled with the brand pink
  * to suggest a progress / quota chart, and the sector tapers into the Q tail.
  *
  * @param darkTheme When true the ring is rendered on a dark surface tone;
- *                  when false it uses a light surface tone. The brand orange
+ *                  when false it uses a light surface tone. The brand pink
  *                  accent is used in both modes.
  */
 fun QuotaLogo(darkTheme: Boolean = true): ImageVector {
     val ringGradient = if (darkTheme) {
         Brush.linearGradient(
-            0.0f to Color(0xFF323235),
-            1.0f to Color(0xFF1C1C1E),
+            0.0f to Color(0xFF6F737D),
+            1.0f to Color(0xFF383A40),
             start = Offset(28f, 28f),
             end = Offset(80f, 80f)
         )
@@ -34,9 +34,9 @@ fun QuotaLogo(darkTheme: Boolean = true): ImageVector {
         )
     }
 
-    val orangeGradient = Brush.linearGradient(
-        0.0f to Color(0xFFFFBA47),
-        1.0f to Color(0xFFFF9F0A),
+    val pinkGradient = Brush.linearGradient(
+        0.0f to Color(0xFFE7A7BE),
+        1.0f to Color(0xFFC97A9B),
         start = Offset(58f, 58f),
         end = Offset(84f, 84f)
     )
@@ -65,7 +65,7 @@ fun QuotaLogo(darkTheme: Boolean = true): ImageVector {
         // Filled chart segment + integrated Q tail pointer
         path(
             name = "segment",
-            fill = orangeGradient
+            fill = pinkGradient
         ) {
             moveTo(70.42f, 58.40f)
             lineTo(79.11f, 60.73f)

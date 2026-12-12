@@ -3,8 +3,8 @@
   <defs>
     <!-- Soft radial background for the dark app icon -->
     <radialGradient id="bgGrad" cx="54" cy="54" r="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#242427"/>
-      <stop offset="100%" stop-color="#121212"/>
+      <stop offset="0%" stop-color="#15171B"/>
+      <stop offset="100%" stop-color="#0B0B0D"/>
     </radialGradient>
 
     <!-- Neumorphic soft shadow -->
@@ -28,16 +28,16 @@
       </feComponentTransfer>
     </filter>
 
-    <!-- Brand orange with a warm highlight -->
-    <linearGradient id="orangeGrad" x1="58" y1="58" x2="84" y2="84" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFBA47"/>
-      <stop offset="100%" stop-color="#FF9F0A"/>
+    <!-- Brand pink with a warm highlight -->
+    <linearGradient id="pinkGrad" x1="58" y1="58" x2="84" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E7A7BE"/>
+      <stop offset="100%" stop-color="#C97A9B"/>
     </linearGradient>
 
     <!-- Slightly lifted dark surface for the donut ring -->
     <linearGradient id="ringGrad" x1="28" y1="28" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#323235"/>
-      <stop offset="100%" stop-color="#1C1C1E"/>
+      <stop offset="0%" stop-color="#6F737D"/>
+      <stop offset="100%" stop-color="#383A40"/>
     </linearGradient>
   </defs>
 
@@ -45,7 +45,7 @@
   <rect width="108" height="108" rx="26" fill="url(#bgGrad)"/>
 
   <!-- Raised neumorphic disk behind the chart -->
-  <circle cx="54" cy="54" r="42" fill="#1C1C1E" filter="url(#softShadow)"/>
+  <circle cx="54" cy="54" r="42" fill="#15171B" filter="url(#softShadow)"/>
   <circle cx="54" cy="54" r="41" fill="none" stroke="#FFFFFF" stroke-width="1" opacity="0.08" filter="url(#softGlow)"/>
 
   <!-- Donut ring base (full ring, dark surface tone) -->
@@ -54,7 +54,7 @@
            M54,54 m-17,0 a17,17 0 1,1 34,0 a17,17 0 1,1 -34,0"/>
 
   <!-- Filled chart segment + integrated Q tail pointer -->
-  <path fill="url(#orangeGrad)" filter="url(#softShadow)"
+  <path fill="url(#pinkGrad)" filter="url(#softShadow)"
         d="M70.42,58.40 L79.11,60.73
            A26,26 0 0,1 73.92,70.71
            L77.34,77.34

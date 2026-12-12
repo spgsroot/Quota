@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quota.R
 import com.example.quota.core.components.AccountChip
-import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.core.theme.income
 import com.example.quota.domain.model.Account
 import com.example.quota.presentation.common.formatWholeAmount
 import com.example.quota.presentation.main.TopUpDistributionMode
@@ -81,7 +81,7 @@ fun TopUpBottomSheet(
 
             Text(
                 text = "+${amount.formatWholeAmount()}",
-                color = IncomeGreen,
+                color = MaterialTheme.colorScheme.income,
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -162,7 +162,7 @@ fun TopUpBottomSheet(
             Button(
                 onClick = onConfirm,
                 enabled = !isSaving,
-                colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.income),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             ) {

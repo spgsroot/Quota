@@ -2,13 +2,17 @@ package com.example.quota.presentation.main
 
 import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -27,10 +31,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.quota.R
 import com.example.quota.core.components.CategoryBottomSheet
 import com.example.quota.core.components.Numpad
-import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.core.theme.income
 import com.example.quota.domain.model.DaySettlementMode
-import com.example.quota.domain.model.INTERNAL_CATEGORY_GOAL
-import com.example.quota.domain.model.PREDEFINED_CATEGORIES
+import com.example.quota.domain.model.EXPENSE_CATEGORIES
 import com.example.quota.domain.util.parseMoneyInput
 import com.example.quota.presentation.main.components.DailyLimitDisplay
 import com.example.quota.presentation.main.components.DashboardHeader
@@ -62,91 +65,93 @@ fun MainScreen(
         }
     }
 
-    val categories = remember {
-        PREDEFINED_CATEGORIES.filter { it.name != INTERNAL_CATEGORY_GOAL }
-    }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            DashboardHeader(
-                remainingAmount = state.remainingGlobal,
-                remainingDays = state.remainingDays,
-                onSettingsClick = { viewModel.handleEvent(MainEvent.OpenSettings) }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline,
-                thickness = 1.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            DailyLimitDisplay(
-                todayRemainingAmount = state.todayRemainingAmount,
-                previewResult = state.previewResult,
-                transactionMode = state.transactionMode,
-                inputAmount = state.inputAmount
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(paddingValues)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                TransactionModeToggle(
-                    currentMode = state.transactionMode,
-                    onModeSelected = { mode ->
-                        viewModel.handleEvent(MainEvent.SelectTransactionMode(mode))
-                    }
+                DashboardHeader(
+                    remainingAmount = state.remainingGlobal,
+                    remainingDays = state.remainingDays,
+                    onSettingsClick = { viewModel.handleEvent(MainEvent.OpenSettings) }
                 )
-                InputField(
-                    amount = state.inputAmount,
-                    isIncomeMode = state.transactionMode == TransactionMode.INCOME,
-                    modifier = Modifier.weight(1f)
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    thickness = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.weight(1f))
+
+                DailyLimitDisplay(
+                    todayRemainingAmount = state.todayRemainingAmount,
+                    previewResult = state.previewResult,
+                    transactionMode = state.transactionMode,
+                    inputAmount = state.inputAmount
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TransactionModeToggle(
+                        currentMode = state.transactionMode,
+                        onModeSelected = { mode ->
+                            viewModel.handleEvent(MainEvent.SelectTransactionMode(mode))
+                        }
+                    )
+                    InputField(
+                        amount = state.inputAmount,
+                        isIncomeMode = state.transactionMode == TransactionMode.INCOME,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Numpad(
+                    onDigitClick = { digit ->
+                        viewModel.handleEvent(MainEvent.NumpadDigit(digit))
+                    },
+                    onBackspace = {
+                        viewModel.handleEvent(MainEvent.NumpadBackspace)
+                    },
+                    onEnter = {
+                        viewModel.handleEvent(MainEvent.NumpadEnter)
+                    },
+                    enterColor = if (state.transactionMode == TransactionMode.INCOME) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.primary
                 )
             }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Numpad(
-                onDigitClick = { digit ->
-                    viewModel.handleEvent(MainEvent.NumpadDigit(digit))
-                },
-                onBackspace = {
-                    viewModel.handleEvent(MainEvent.NumpadBackspace)
-                },
-                onEnter = {
-                    viewModel.handleEvent(MainEvent.NumpadEnter)
-                },
-                enterColor = if (state.transactionMode == TransactionMode.INCOME) IncomeGreen else MaterialTheme.colorScheme.primary
-            )
         }
 
         if (state.isCategorySheetVisible) {
             CategoryBottomSheet(
                 onDismiss = { viewModel.handleEvent(MainEvent.DismissCategorySheet) },
-                onCategorySelected = { category, note, accountId, amount ->
+                onCategoriesSelected = { selected, note, accountId, amount ->
                     viewModel.handleEvent(
-                        MainEvent.SelectCategory(
-                            category = category,
+                        MainEvent.SelectCategories(
+                            categories = selected,
                             note = note,
                             accountId = accountId,
                             amountOverride = amount
                         )
                     )
                 },
-                categories = categories,
+                categories = EXPENSE_CATEGORIES,
+                saveError = state.expenseError,
                 initialAmount = state.inputAmount.parseMoneyInput() ?: 0,
                 accounts = state.accounts,
                 initialAccountId = state.selectedAccountId,

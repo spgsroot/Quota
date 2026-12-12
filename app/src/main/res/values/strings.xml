@@ -13,7 +13,10 @@
     <string name="share">Share</string>
     <string name="support_developers">Support developers</string>
     <string name="daily_limit">Daily limit</string>
-    <string name="remaining_format">%1$s on %2$d days</string>
+    <plurals name="remaining_format">
+        <item quantity="one">%1$s for %2$d day</item>
+        <item quantity="other">%1$s for %2$d days</item>
+    </plurals>
     <string name="context_tooltip">Don\'t worry if you forgot to enter a transaction. Just keep tracking.</string>
     <string name="categories">Categories</string>
     <string name="note">Note</string>
@@ -22,7 +25,8 @@
     <string name="main">Home</string>
     <string name="about_description">Quota adopted the philosophy of the app "Tyazhelovato" and brought new ideas to it. Set your budget and period, and the app will calculate a comfortable daily limit and help you flexibly manage expenses every day.</string>
     <string name="share_with_friends">Share with friends</string>
-    <string name="share_text">Try Quota — budget control app!</string>
+    <string name="quota_license" translatable="false">Source Available · PolyForm Noncommercial 1.0.0</string>
+    <string name="share_text">Try Quota for Android to plan your daily budget and track expenses.\nhttps://peachyproject.org/quota/</string>
     <string name="language">Language</string>
     <string name="theme">Theme</string>
     <string name="dark">Dark</string>
@@ -74,7 +78,10 @@
     <string name="error_no_active_period">No active period</string>
     <string name="error_loading_data">Error loading data</string>
     <string name="error_saving">Error saving</string>
-    <string name="select_category">Select category</string>
+    <string name="select_category">Expense categories</string>
+    <string name="split_hint">Choose one or more categories. The amount is split evenly, with any remainder going to the first ones selected.</string>
+    <string name="split_too_small">Each category needs at least one whole unit. Increase the amount or select fewer categories.</string>
+    <string name="transaction_saved">Transaction saved</string>
     <string name="remaining">Remaining</string>
     <string name="top_up_goal">Top up %1$s</string>
     <string name="available_amount">Available: %1$s</string>

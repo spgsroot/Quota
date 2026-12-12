@@ -13,7 +13,12 @@
     <string name="share">Поделиться</string>
     <string name="support_developers">Поддержать разработчиков</string>
     <string name="daily_limit">Дневной лимит</string>
-    <string name="remaining_format">%1$s на %2$d дней</string>
+    <plurals name="remaining_format">
+        <item quantity="one">%1$s на %2$d день</item>
+        <item quantity="few">%1$s на %2$d дня</item>
+        <item quantity="many">%1$s на %2$d дней</item>
+        <item quantity="other">%1$s на %2$d дня</item>
+    </plurals>
     <string name="context_tooltip">Не волнуйтесь, если забыли ввести трату. Просто ведите учёт дальше.</string>
     <string name="categories">Категории</string>
     <string name="note">Заметка</string>
@@ -22,7 +27,7 @@
     <string name="main">Главная</string>
     <string name="about_description">Quota перенял философию приложения «Тяжеловато» и привнёс в неё новые идеи. Укажите ваш бюджет и срок, а приложение рассчитает комфортный дневной лимит и поможет гибко управлять расходами каждый день.</string>
     <string name="share_with_friends">Поделиться с друзьями</string>
-    <string name="share_text">Попробуй Quota — приложение для контроля бюджета!</string>
+    <string name="share_text">Попробуй Quota — дневной бюджет и учёт расходов на Android.\nhttps://peachyproject.org/quota/</string>
     <string name="language">Язык</string>
     <string name="theme">Тема</string>
     <string name="dark">Тёмная</string>
@@ -49,8 +54,8 @@
     <string name="month">Месяц</string>
     <string name="day">День</string>
     <string name="current_period">Текущий период</string>
-    <string name="backspace">Backspace</string>
-    <string name="enter">Enter</string>
+    <string name="backspace">Стереть цифру</string>
+    <string name="enter">Продолжить</string>
     <string name="goal">Цель</string>
     <string name="category_food">Еда</string>
     <string name="category_transport">Транспорт</string>
@@ -74,7 +79,10 @@
     <string name="error_no_active_period">Нет активного периода</string>
     <string name="error_loading_data">Ошибка загрузки данных</string>
     <string name="error_saving">Ошибка сохранения</string>
-    <string name="select_category">Выберите категорию</string>
+    <string name="select_category">Категории расхода</string>
+    <string name="split_hint">Выберите одну или несколько категорий. Сумма разделится поровну, остаток получат первые выбранные категории.</string>
+    <string name="split_too_small">На каждую категорию нужна хотя бы одна целая единица. Увеличьте сумму или снимите часть отметок.</string>
+    <string name="transaction_saved">Операция сохранена</string>
     <string name="remaining">Остаток</string>
     <string name="top_up_goal">Пополнить %1$s</string>
     <string name="available_amount">Доступно: %1$s</string>

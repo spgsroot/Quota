@@ -12,7 +12,7 @@ data class MainState(
     val remainingGlobal: Double = 0.0,
     val remainingDays: Int = 0,
     val inputAmount: String = "",
-    val selectedCategory: Category? = null,
+    val expenseError: String? = null,
     val accounts: List<Account> = emptyList(),
     val selectedAccountId: Long? = null,
     val note: String = "",
@@ -50,8 +50,8 @@ sealed class MainEvent {
     data class NumpadDigit(val digit: String) : MainEvent()
     object NumpadBackspace : MainEvent()
     object NumpadEnter : MainEvent()
-    data class SelectCategory(
-        val category: Category,
+    data class SelectCategories(
+        val categories: List<Category>,
         val note: String = "",
         val accountId: Long? = null,
         val amountOverride: Int? = null

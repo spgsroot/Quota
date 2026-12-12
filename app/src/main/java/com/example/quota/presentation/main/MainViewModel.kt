@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.quota.R
 import com.example.quota.di.AppContainer
 import com.example.quota.domain.model.Account
+import com.example.quota.domain.model.BudgetSnapshot
 import com.example.quota.domain.model.Category
 import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_DISTRIBUTED
@@ -11,18 +12,16 @@ import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_TODAY
 import com.example.quota.domain.model.PendingSettlement
 import com.example.quota.domain.model.Transaction
 import com.example.quota.domain.model.TransactionType
-import com.example.quota.domain.model.BudgetSnapshot
-import com.example.quota.domain.usecase.AddTransactionUseCase
+import com.example.quota.domain.util.parseMoneyInput
+import com.example.quota.domain.util.toMoney
 import com.example.quota.presentation.common.BaseViewModel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import com.example.quota.presentation.common.PreviewResult
 import com.example.quota.presentation.common.TransactionPreviewCalculator
 import com.example.quota.presentation.common.mapDomainErrorToMessage
-import com.example.quota.domain.util.parseMoneyInput
-import com.example.quota.domain.util.toMoney
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class MainViewModel(
@@ -126,12 +125,13 @@ class MainViewModel(
             is MainEvent.NumpadDigit -> {
                 updateState {
                     val digit = event.digit
-                    if (digit == ".") return@updateState this
+                    if (digit.isEmpty() || !digit.all { it.isDigit() }) return@updateState this
                     val newInput = when {
                         inputAmount.isEmpty() -> if (digit.all { it == '0' }) "0" else digit
                         inputAmount == "0" -> if (digit.all { it == '0' }) "0" else digit
                         else -> inputAmount + digit
                     }
+                    if (newInput.length > 9) return@updateState this
                     copy(
                         inputAmount = newInput,
                         previewResult = recomputePreview(
@@ -181,12 +181,12 @@ class MainViewModel(
                         }
                     }
 
-                    TransactionMode.EXPENSE -> updateState { copy(isCategorySheetVisible = true) }
+                    TransactionMode.EXPENSE -> updateState { copy(isCategorySheetVisible = true, expenseError = null) }
                 }
             }
-            is MainEvent.SelectCategory -> {
+            is MainEvent.SelectCategories -> {
                 saveExpense(
-                    category = event.category,
+                    categories = event.categories,
                     note = event.note,
                     accountId = event.accountId ?: state.value.selectedAccountId,
                     amountOverride = event.amountOverride
@@ -312,7 +312,7 @@ class MainViewModel(
                                 )
                             )
                         }
-                        sendEffect(MainEffect.ShowToast(getString(R.string.note)))
+                        sendEffect(MainEffect.ShowToast(getString(R.string.transaction_saved)))
                     }
                 }
             } catch (e: CancellationException) {
@@ -356,77 +356,63 @@ class MainViewModel(
     }
 
     private fun saveExpense(
-        category: Category,
+        categories: List<Category>,
         note: String,
         accountId: Long?,
         amountOverride: Int? = null
     ) {
-        if (state.value.isExpenseSaving) return
-        updateState { copy(isExpenseSaving = true) }
+        if (!state.value.isCategorySheetVisible || state.value.isExpenseSaving || categories.isEmpty()) return
+        val amount = amountOverride ?: state.value.inputAmount.parseMoneyInput() ?: 0
+        if (amount < categories.size) {
+            updateState { copy(expenseError = getString(R.string.split_too_small)) }
+            return
+        }
+        updateState { copy(isExpenseSaving = true, expenseError = null) }
         viewModelScope.launch {
             try {
-                val amount = amountOverride ?: state.value.inputAmount.parseMoneyInput() ?: 0
                 val snapshot = budgetSnapshotFlow.first()
-                when {
-                    snapshot == null -> showPeriodError(
-                        getString(R.string.error_no_active_period)
-                    )
-                    snapshot.isExpired -> showPeriodError(
-                        getString(R.string.error_period_expired)
-                    )
-                    else -> {
-                        val transaction = Transaction(
-                            id = 0L,
-                            periodId = snapshot.periodId,
-                            amount = amount,
-                            category = category.name,
-                            note = note.ifBlank { null },
-                            timestamp = nowMillis(),
-                            type = TransactionType.EXPENSE,
-                            accountId = accountId
-                        )
-                        try {
-                            addTransaction(transaction)
-                            updateState {
-                                val defaultId = accounts.firstOrNull { it.isDefault }?.id ?: accountId ?: selectedAccountId
-                                copy(
-                                    inputAmount = "0",
-                                    selectedCategory = category,
-                                    selectedAccountId = defaultId,
-                                    isCategorySheetVisible = false,
-                                    isExpenseSaving = false,
-                                    transactionMode = TransactionMode.EXPENSE,
-                                    previewResult = recomputePreview(
-                                        todayRemainingAmount = todayRemainingAmount,
-                                        remainingGlobal = remainingGlobal,
-                                        remainingDays = remainingDays,
-                                        inputAmount = "0",
-                                        mode = TransactionMode.EXPENSE
-                                    )
-                                )
-                            }
-                            sendEffect(MainEffect.ShowToast(getString(R.string.note)))
-                        } catch (e: CancellationException) {
-                            updateState { copy(isExpenseSaving = false) }
-                            throw e
-                        } catch (e: IllegalArgumentException) {
-                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
-                            sendEffect(MainEffect.ShowToast(mapDomainError(e.message)))
-                        } catch (e: IllegalStateException) {
-                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
-                            sendEffect(MainEffect.ShowToast(mapDomainError(e.message)))
-                        } catch (_: Exception) {
-                            updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
-                            sendEffect(MainEffect.ShowToast(getString(R.string.error_transaction_generic)))
-                        }
-                    }
+                if (snapshot == null || snapshot.isExpired) {
+                    showPeriodError(getString(
+                        if (snapshot == null) R.string.error_no_active_period else R.string.error_period_expired
+                    ))
+                    return@launch
                 }
+                addTransaction(
+                    Transaction(
+                        id = 0L,
+                        periodId = snapshot.periodId,
+                        amount = amount,
+                        category = categories.first().name,
+                        additionalCategories = categories.drop(1).map { it.name },
+                        note = note.ifBlank { null },
+                        timestamp = nowMillis(),
+                        type = TransactionType.EXPENSE,
+                        accountId = accountId
+                    )
+                )
+                updateState {
+                    copy(
+                        inputAmount = "0",
+                        selectedAccountId = accounts.firstOrNull { it.isDefault }?.id ?: accountId ?: selectedAccountId,
+                        isCategorySheetVisible = false,
+                        transactionMode = TransactionMode.EXPENSE,
+                        previewResult = recomputePreview(
+                            todayRemainingAmount, remainingGlobal, remainingDays, "0", TransactionMode.EXPENSE
+                        )
+                    )
+                }
+                sendEffect(MainEffect.ShowToast(getString(R.string.transaction_saved)))
             } catch (e: CancellationException) {
-                updateState { copy(isExpenseSaving = false) }
                 throw e
-            } catch (_: Exception) {
-                updateState { copy(isCategorySheetVisible = false, isExpenseSaving = false) }
-                sendEffect(MainEffect.ShowToast(getString(R.string.error_transaction_generic)))
+            } catch (e: Exception) {
+                val message = if (e is IllegalArgumentException || e is IllegalStateException) {
+                    mapDomainError(e.message)
+                } else {
+                    getString(R.string.error_transaction_generic)
+                }
+                updateState { copy(expenseError = message) }
+            } finally {
+                updateState { copy(isExpenseSaving = false) }
             }
         }
     }

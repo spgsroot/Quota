@@ -12,15 +12,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Checkroom
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -31,14 +45,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +67,7 @@ import com.example.quota.domain.model.INTERNAL_CATEGORY_GOAL
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_DISTRIBUTED
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_TODAY
+import com.example.quota.domain.util.divideMoneyEvenly
 import com.example.quota.domain.util.parseMoneyInput
 import com.example.quota.presentation.common.formatWholeAmount
 
@@ -59,30 +75,32 @@ import com.example.quota.presentation.common.formatWholeAmount
 @Composable
 fun CategoryBottomSheet(
     onDismiss: () -> Unit,
-    onCategorySelected: (category: Category, note: String, accountId: Long?, amount: Int) -> Unit,
+    onCategoriesSelected: (categories: List<Category>, note: String, accountId: Long?, amount: Int) -> Unit,
     categories: List<Category>,
     initialAmount: Int = 0,
     accounts: List<Account> = emptyList(),
     initialAccountId: Long? = null,
+    saveError: String? = null,
     isSaving: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var amountText by remember(initialAmount) {
+    var amountText by rememberSaveable(initialAmount) {
         mutableStateOf(if (initialAmount > 0) initialAmount.toString() else "")
     }
-    var selectedAccountId by remember(initialAccountId, accounts) {
-        mutableStateOf(
-            initialAccountId?.takeIf { id -> accounts.any { it.id == id } }
-                ?: accounts.firstOrNull { it.isDefault }?.id
-                ?: accounts.firstOrNull()?.id
-        )
-    }
-    var selectedCategory by remember { mutableStateOf<Category?>(null) }
-    var note by remember { mutableStateOf("") }
+    var accountChoice by rememberSaveable { mutableStateOf(initialAccountId) }
+    val selectedAccountId = accountChoice?.takeIf { id -> accounts.any { it.id == id } }
+        ?: accounts.firstOrNull { it.isDefault }?.id ?: accounts.firstOrNull()?.id
+    var selectedIds by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    val selected = selectedIds.mapNotNull { id -> categories.find { it.id == id } }
+    var note by rememberSaveable { mutableStateOf("") }
 
     val parsedAmount = amountText.parseMoneyInput() ?: 0
     val isAccountValid = accounts.isEmpty() || selectedAccountId != null
-    val canSubmit = !isSaving && parsedAmount > 0 && selectedCategory != null && isAccountValid
+    val tooSmall = parsedAmount > 0 && parsedAmount < selected.size
+    val canSubmit = !isSaving && selected.isNotEmpty() && parsedAmount >= selected.size && isAccountValid
+    val shares = if (selected.isNotEmpty() && parsedAmount >= selected.size) {
+        selected.zip(divideMoneyEvenly(parsedAmount, selected.size)).toMap()
+    } else emptyMap()
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
@@ -104,21 +122,20 @@ fun CategoryBottomSheet(
             TextField(
                 value = amountText,
                 onValueChange = { input ->
-                    val filtered = input.filter { it.isDigit() }.take(9)
-                    amountText = filtered
+                    if (input.length <= 9 && input.all { it.isDigit() }) amountText = input
                 },
                 enabled = !isSaving,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                textStyle = TextStyle(
+                textStyle = MaterialTheme.typography.headlineLarge.copy(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 prefix = {
                     Text(
-                        text = "-",
-                        color = MaterialTheme.colorScheme.error,
+                        text = "−",
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -154,7 +171,7 @@ fun CategoryBottomSheet(
                         AccountChip(
                             account = account,
                             selected = isSelected,
-                            onClick = { if (!isSaving) selectedAccountId = account.id }
+                            onClick = { if (!isSaving) accountChoice = account.id }
                         )
                     }
                 }
@@ -168,6 +185,12 @@ fun CategoryBottomSheet(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
+            Text(
+                text = stringResource(if (tooSmall) R.string.split_too_small else R.string.split_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (tooSmall) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -180,8 +203,12 @@ fun CategoryBottomSheet(
                         rowItems.forEach { category ->
                             CategoryCard(
                                 category = category,
-                                selected = selectedCategory?.id == category.id,
-                                onClick = { if (!isSaving) selectedCategory = category },
+                                selected = category.id in selectedIds,
+                                share = shares[category],
+                                enabled = !isSaving,
+                                onToggle = { checked ->
+                                    selectedIds = if (checked) selectedIds + category.id else selectedIds - category.id
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -216,19 +243,18 @@ fun CategoryBottomSheet(
                     .padding(top = 12.dp, bottom = 16.dp)
             )
 
+            if (saveError != null) {
+                Text(
+                    text = saveError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
             Button(
-                onClick = {
-                    val category = selectedCategory ?: return@Button
-                    if (parsedAmount > 0 && !isSaving) {
-                        onCategorySelected(category, note, selectedAccountId, parsedAmount)
-                    }
-                },
+                onClick = { onCategoriesSelected(selected, note, selectedAccountId, parsedAmount) },
                 enabled = canSubmit,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    disabledContainerColor = MaterialTheme.colorScheme.outline
-                ),
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -237,7 +263,6 @@ fun CategoryBottomSheet(
                     } else {
                         stringResource(R.string.save)
                     },
-                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(vertical = 8.dp)
@@ -298,44 +323,58 @@ fun AccountChip(
 private fun CategoryCard(
     category: Category,
     selected: Boolean,
-    onClick: () -> Unit,
+    share: Int?,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    val bgColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    } else {
-        Color.Transparent
-    }
-    val borderModifier = if (selected) {
-        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
-    } else {
-        Modifier
-    }
-
+    val shape = MaterialTheme.shapes.medium
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .clip(shape)
-            .background(bgColor)
-            .then(borderModifier)
-            .clickable { onClick() }
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .border(1.dp, if (selected) colors.primary else colors.outlineVariant, shape)
+            .toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = categoryNameToEmoji(category.name),
-            fontSize = 28.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
+        Icon(
+            imageVector = if (selected) Icons.Outlined.CheckCircle else categoryIcon(category.name),
+            contentDescription = null,
+            tint = if (selected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
         )
         Text(
             text = categoryNameToStringResource(category.name),
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        // Reserve the share line so the sheet stays still between consecutive taps.
+        Text(
+            text = share?.toDouble()?.formatWholeAmount().orEmpty(),
+            style = if ((share ?: 0) >= 1_000_000) MaterialTheme.typography.labelSmall
+                else MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            color = colors.primary
+        )
     }
+}
+
+fun categoryIcon(name: String): ImageVector = when (name) {
+    "Food" -> Icons.Outlined.Restaurant
+    "Transport" -> Icons.Outlined.DirectionsBus
+    "Shopping" -> Icons.Outlined.ShoppingBag
+    "Entertainment" -> Icons.Outlined.Movie
+    "Clothing" -> Icons.Outlined.Checkroom
+    "Health" -> Icons.Outlined.MedicalServices
+    "Bills" -> Icons.AutoMirrored.Outlined.ReceiptLong
+    "Subscriptions" -> Icons.Outlined.Subscriptions
+    INTERNAL_CATEGORY_GOAL -> Icons.Outlined.Flag
+    else -> Icons.Outlined.MoreHoriz
 }
 
 fun categoryNameToEmoji(name: String): String {

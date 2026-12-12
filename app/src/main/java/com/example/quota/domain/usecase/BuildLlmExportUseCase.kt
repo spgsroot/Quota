@@ -12,6 +12,7 @@ import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_TODAY
 import com.example.quota.domain.model.Period
 import com.example.quota.domain.model.RegularPayment
 import com.example.quota.domain.model.Transaction
+import com.example.quota.domain.model.categoryTotals
 import com.example.quota.domain.model.TransactionType
 import com.example.quota.domain.repository.AccountRepository
 import com.example.quota.domain.repository.GoalRepository
@@ -259,9 +260,7 @@ class BuildLlmExportUseCase(
                 if (isRu) "- Всего расходов: ${formatNumber(totalUserExpenses)}"
                 else "- Total expenses: ${formatNumber(totalUserExpenses)}"
             )
-            userExpenses
-                .groupBy { it.category }
-                .mapValues { (_, list) -> list.sumOf { it.amount.toLong() } }
+            userExpenses.categoryTotals()
                 .entries
                 .sortedByDescending { it.value }
                 .forEach { (category, sum) ->
@@ -301,7 +300,13 @@ class BuildLlmExportUseCase(
                     TransactionType.INCOME -> if (isRu) "Пополнение" else "Income"
                     TransactionType.GOAL_TRANSFER -> if (isRu) "Цель" else "Goal"
                 }
-                val catLabel = formatCategory(tx.category, isRu)
+                val catLabel = if (tx.additionalCategories.isEmpty()) {
+                    formatCategory(tx.category, isRu)
+                } else {
+                    tx.categoryShares().entries.joinToString(", ") { (name, amount) ->
+                        "${formatCategory(name, isRu)}: ${formatNumber(amount)}"
+                    }
+                }
                 val accLabel = tx.accountId?.let { accountsById[it]?.name } ?: (if (isRu) "Без счёта" else "No account")
                 val notePart = if (!tx.note.isNullOrBlank()) " | ${tx.note}" else ""
                 sb.appendLine("- $dt | $typeLabel | $sign${formatNumber(tx.amount)} | $catLabel | $accLabel$notePart")

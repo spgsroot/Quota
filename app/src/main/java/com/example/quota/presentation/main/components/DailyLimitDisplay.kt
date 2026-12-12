@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quota.R
-import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.core.theme.income
 import com.example.quota.presentation.common.PreviewResult
 import com.example.quota.presentation.common.formatWholeAmount
 import com.example.quota.presentation.main.TransactionMode
@@ -33,13 +33,13 @@ fun DailyLimitDisplay(
 
     val numberColor = when {
         isOverLimit -> MaterialTheme.colorScheme.error
-        isIncomeActive -> IncomeGreen
+        isIncomeActive -> MaterialTheme.colorScheme.income
         else -> MaterialTheme.colorScheme.onBackground
     }
 
     val labelColor = when {
         isOverLimit -> MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-        isIncomeActive -> IncomeGreen.copy(alpha = 0.8f)
+        isIncomeActive -> MaterialTheme.colorScheme.income.copy(alpha = 0.8f)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -49,8 +49,8 @@ fun DailyLimitDisplay(
         Text(
             text = formattedValue,
             color = numberColor,
-            fontSize = 56.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            fontSize = if (formattedValue.length > 9) 38.sp else 56.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             style = MaterialTheme.typography.displayLarge
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -70,7 +70,7 @@ fun DailyLimitDisplay(
             Text(
                 text = previewResult.overLimitNextDailyBudget.formatWholeAmount(),
                 fontSize = 20.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                 color = MaterialTheme.colorScheme.error
             )
         }

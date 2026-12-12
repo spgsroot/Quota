@@ -5,6 +5,7 @@ package com.example.quota.presentation.main
 import com.example.quota.R
 import com.example.quota.domain.model.BudgetSnapshot
 import com.example.quota.domain.model.DaySettlementMode
+import com.example.quota.domain.model.EXPENSE_CATEGORIES
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_DISTRIBUTED
 import com.example.quota.domain.model.INTERNAL_CATEGORY_INCOME_TODAY
 import com.example.quota.domain.model.PendingSettlement
@@ -67,6 +68,7 @@ class MainViewModelTest {
         initialState: MainState = MainState(),
         snapshot: BudgetSnapshot? = makeSnapshot(),
         pendingSettlement: PendingSettlement? = null,
+        beforeSave: (Transaction) -> Unit = {},
         pendingSettlementsFlow: MutableStateFlow<PendingSettlement?> = MutableStateFlow(pendingSettlement)
     ): Pair<MainViewModel, TestHarness> {
         val added = mutableListOf<Transaction>()
@@ -74,7 +76,8 @@ class MainViewModelTest {
         val getString: (Int) -> String = { resId ->
             when (resId) {
                 R.string.enter_amount -> "Enter amount"
-                R.string.note -> "Saved"
+                R.string.transaction_saved -> "Saved"
+                R.string.split_too_small -> "Too small"
                 R.string.error_no_active_period -> "No active period"
                 R.string.error_period_expired -> "Period expired"
                 R.string.error_transaction_generic -> "Transaction failed"
@@ -83,7 +86,10 @@ class MainViewModelTest {
         }
         val viewModel = MainViewModel(
             budgetSnapshotFlow = MutableStateFlow(snapshot),
-            addTransaction = { transaction -> added.add(transaction) },
+            addTransaction = { transaction ->
+                beforeSave(transaction)
+                added.add(transaction)
+            },
             getPendingDaySettlementUseCase = pendingSettlementsFlow,
             applyDaySettlementUseCase = { periodId, dateEpochDay, mode ->
                 appliedSettlements.add(Triple(periodId, dateEpochDay, mode))
@@ -274,9 +280,10 @@ class MainViewModelTest {
         )
         advanceUntilIdle()
 
+        viewModel.handleEvent(MainEvent.NumpadEnter)
         viewModel.handleEvent(
-            MainEvent.SelectCategory(
-                category = com.example.quota.domain.model.PREDEFINED_CATEGORIES.first { it.name == "Transport" },
+            MainEvent.SelectCategories(
+                categories = listOf(EXPENSE_CATEGORIES.first { it.name == "Transport" }),
                 note = "Metro",
                 accountId = 7L,
                 amountOverride = 250
@@ -291,6 +298,54 @@ class MainViewModelTest {
         assertEquals(250, tx.amount)
         assertEquals(7L, tx.accountId)
         assertEquals("Metro", tx.note)
+    }
+
+    @Test
+    fun `budget refusal keeps the split editable and a late tap after success is ignored`() = runTest(mainDispatcherRule.dispatcher) {
+        val (vm, harness) = createViewModel(
+            initialState = MainState(inputAmount = "1001"),
+            beforeSave = { check(it.amount <= 1000) { "Amount exceeds remaining budget" } }
+        )
+        vm.handleEvent(MainEvent.NumpadEnter)
+        val event = MainEvent.SelectCategories(EXPENSE_CATEGORIES.take(2), note = "Trip", accountId = 7L)
+        vm.handleEvent(event)
+        advanceUntilIdle()
+        assertEquals("Amount exceeds remaining budget", vm.state.value.expenseError)
+        assertEquals("1001", vm.state.value.inputAmount)
+        assertTrue(vm.state.value.isCategorySheetVisible)
+        assertFalse(vm.state.value.isExpenseSaving)
+        assertTrue(harness.addedTransactions.isEmpty())
+
+        val corrected = event.copy(amountOverride = 999)
+        vm.handleEvent(corrected)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isCategorySheetVisible)
+        assertNull(vm.state.value.expenseError)
+        vm.handleEvent(corrected)
+        advanceUntilIdle()
+        assertEquals(mapOf("Food" to 500, "Transport" to 499), harness.addedTransactions.single().categoryShares())
+    }
+
+    @Test
+    fun `small split can be corrected without losing the sheet or posting twice`() = runTest(mainDispatcherRule.dispatcher) {
+        val (vm, harness) = createViewModel(MainState(inputAmount = "2"))
+        vm.handleEvent(MainEvent.NumpadEnter)
+        val event = MainEvent.SelectCategories(EXPENSE_CATEGORIES.take(3), note = "Lunch", accountId = 7L)
+        vm.handleEvent(event)
+        advanceUntilIdle()
+        assertEquals("Too small", vm.state.value.expenseError)
+        assertTrue(vm.state.value.isCategorySheetVisible)
+        assertTrue(harness.addedTransactions.isEmpty())
+
+        repeat(2) { vm.handleEvent(event.copy(amountOverride = 100)) }
+        advanceUntilIdle()
+        val tx = harness.addedTransactions.single()
+        assertEquals(7L, tx.accountId)
+        assertEquals("Lunch", tx.note)
+        assertEquals(100, tx.amount)
+        assertEquals(mapOf("Food" to 34, "Transport" to 33, "Shopping" to 33), tx.categoryShares())
+        assertFalse(vm.state.value.isCategorySheetVisible)
+        assertNull(vm.state.value.expenseError)
     }
 
     @Test
@@ -320,9 +375,10 @@ class MainViewModelTest {
         )
         advanceUntilIdle()
 
-        val food = com.example.quota.domain.model.PREDEFINED_CATEGORIES.first { it.name == "Food" }
-        viewModel.handleEvent(MainEvent.SelectCategory(category = food, accountId = 1L, amountOverride = 250))
-        viewModel.handleEvent(MainEvent.SelectCategory(category = food, accountId = 1L, amountOverride = 250))
+        viewModel.handleEvent(MainEvent.NumpadEnter)
+        val food = EXPENSE_CATEGORIES.first { it.name == "Food" }
+        viewModel.handleEvent(MainEvent.SelectCategories(categories = listOf(food), accountId = 1L, amountOverride = 250))
+        viewModel.handleEvent(MainEvent.SelectCategories(categories = listOf(food), accountId = 1L, amountOverride = 250))
         advanceUntilIdle()
 
         assertEquals(1, harness.addedTransactions.size)

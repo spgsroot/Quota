@@ -34,6 +34,11 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -307,6 +312,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
+                    LicenseInfo()
                 }
             }
 
@@ -421,5 +427,27 @@ private fun getRolloverModeName(mode: RolloverMode): String {
         RolloverMode.DISTRIBUTE -> stringResource(R.string.rollover_distribute)
         RolloverMode.BURN -> stringResource(R.string.rollover_burn)
         RolloverMode.GOAL -> stringResource(R.string.rollover_goal)
+    }
+}
+
+@Composable
+private fun LicenseInfo() {
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { showLicense = true }) {
+        Text(stringResource(R.string.quota_license))
+    }
+    if (showLicense) {
+        val assets = LocalContext.current.assets
+        val terms = remember(assets) {
+            assets.open("PolyForm-Noncommercial-1.0.0.txt").bufferedReader().use { it.readText() }
+        }
+        AlertDialog(
+            onDismissRequest = { showLicense = false },
+            title = { Text(stringResource(R.string.quota_license)) },
+            text = { Text(terms, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { showLicense = false }) { Text(stringResource(R.string.ok)) }
+            }
+        )
     }
 }

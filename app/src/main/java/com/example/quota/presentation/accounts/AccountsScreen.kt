@@ -73,8 +73,7 @@ import com.example.quota.R
 import com.example.quota.core.components.AccountChip
 import com.example.quota.core.components.categoryNameToEmoji
 import com.example.quota.core.components.categoryNameToStringResource
-import com.example.quota.core.theme.BrandOrange
-import com.example.quota.core.theme.SuccessGreen
+import com.example.quota.core.theme.income
 import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Frequency
 import com.example.quota.domain.model.INTERNAL_CATEGORY_GOAL
@@ -83,12 +82,12 @@ import com.example.quota.domain.model.RegularPayment
 import com.example.quota.presentation.common.formatWholeAmount
 
 private val ACCOUNT_SEGMENT_COLORS = listOf(
-    Color(0xFFFF9F0A),
-    Color(0xFF34C759),
-    Color(0xFF0A84FF),
-    Color(0xFFBF5AF2),
-    Color(0xFFFF375F),
-    Color(0xFF64D2FF)
+    Color(0xFFE7A7BE),
+    Color(0xFF9DD4BE),
+    Color(0xFF90AEC8),
+    Color(0xFFC0ACD9),
+    Color(0xFFC97A9B),
+    Color(0xFFE3C19F)
 )
 
 @Composable
@@ -494,7 +493,7 @@ private fun AccountsTabContent(
                                 color = if (state.savingsBalance < 0) {
                                     MaterialTheme.colorScheme.error
                                 } else {
-                                    SuccessGreen
+                                    MaterialTheme.colorScheme.income
                                 },
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
@@ -632,7 +631,7 @@ private fun AccountCard(
                                 color = if (account.isDefault) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    SuccessGreen
+                                    MaterialTheme.colorScheme.income
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
@@ -855,7 +854,7 @@ private fun SubscriptionCard(
                         onCheckedChange = { onToggleActive() },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = SuccessGreen
+                            checkedTrackColor = MaterialTheme.colorScheme.income
                         )
                     )
                 }
@@ -871,7 +870,7 @@ private fun SubscriptionCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
                         text = stringResource(R.string.charge_now),
-                        color = BrandOrange,
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
@@ -1430,7 +1429,7 @@ private fun SubscriptionEditorBottomSheet(
                     onCheckedChange = { isActive = it },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = SuccessGreen
+                        checkedTrackColor = MaterialTheme.colorScheme.income
                     )
                 )
             }

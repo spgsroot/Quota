@@ -1,5 +1,6 @@
 package com.example.quota.domain.usecase
 
+import com.example.quota.domain.model.EXPENSE_CATEGORIES
 import com.example.quota.domain.model.Transaction
 import com.example.quota.domain.model.TransactionType
 import com.example.quota.domain.repository.AccountRepository
@@ -27,6 +28,14 @@ class AddTransactionUseCase(
 
         if (transaction.type == TransactionType.GOAL_TRANSFER) {
             throw IllegalArgumentException("Goal transfers must go through TransferToGoalUseCase")
+        }
+
+        if (transaction.additionalCategories.isNotEmpty()) {
+            val names = transaction.categories
+            require(transaction.type == TransactionType.EXPENSE)
+            require(names.distinct().size == names.size)
+            require(names.all { name -> EXPENSE_CATEGORIES.any { it.name == name } })
+            require(transaction.amount >= names.size) { "Each category needs at least one unit" }
         }
 
         budgetMutationGuard.withLock {

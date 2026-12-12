@@ -69,9 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.quota.R
-import com.example.quota.core.components.categoryNameToEmoji
+import com.example.quota.core.components.categoryIcon
 import com.example.quota.core.components.categoryNameToStringResource
-import com.example.quota.core.theme.IncomeGreen
+import com.example.quota.core.theme.income
 import com.example.quota.domain.model.Account
 import com.example.quota.domain.model.Category
 import com.example.quota.domain.model.DailySettlement
@@ -79,6 +79,7 @@ import com.example.quota.domain.model.DaySettlementMode
 import com.example.quota.domain.model.INTERNAL_CATEGORY_BALANCE_ADJUSTMENT
 import com.example.quota.domain.model.PREDEFINED_CATEGORIES
 import com.example.quota.domain.model.Transaction
+import com.example.quota.domain.model.categoryTotals
 import com.example.quota.domain.usecase.LlmExportReport
 import com.example.quota.domain.usecase.LlmExportScope
 import com.example.quota.presentation.common.formatMoney
@@ -331,12 +332,12 @@ private fun CategoriesTab(
     accounts: List<Account>
 ) {
     val userTransactions = transactions.filter { it.category != INTERNAL_CATEGORY_BALANCE_ADJUSTMENT }
-    val total = userTransactions.sumOf { it.amount }.toDouble()
-    val goalTransferTotal = goalTransferTransactions.sumOf { it.amount }.toDouble()
+    val total = userTransactions.sumOf { it.amount.toLong() }.toDouble()
+    val goalTransferTotal = goalTransferTransactions.sumOf { it.amount.toLong() }.toDouble()
     val categorySums = remember(userTransactions) {
+        val totals = userTransactions.categoryTotals()
         PREDEFINED_CATEGORIES.map { category ->
-            val sum = userTransactions.filter { it.category == category.name }.sumOf { it.amount }.toDouble()
-            category to sum
+            category to (totals[category.name] ?: 0L).toDouble()
         }.sortedByDescending { it.second }
     }
     val accountsById = remember(accounts) { accounts.associateBy { it.id } }
@@ -344,7 +345,7 @@ private fun CategoriesTab(
         accounts.map { account ->
             val sum = userTransactions
                 .filter { it.accountId == account.id }
-                .sumOf { it.amount }
+                .sumOf { it.amount.toLong() }
                 .toDouble()
             account to sum
         }.sortedByDescending { it.second }
@@ -352,7 +353,7 @@ private fun CategoriesTab(
     val unassignedSum = remember(userTransactions, accountsById) {
         userTransactions
             .filter { it.accountId == null || it.accountId !in accountsById }
-            .sumOf { it.amount }
+            .sumOf { it.amount.toLong() }
             .toDouble()
     }
 
@@ -499,7 +500,6 @@ private fun AccountSpendingRow(icon: String, name: String, sum: Double, total: D
 @Composable
 private fun CategoryRow(category: Category, sum: Double, total: Double) {
     val percentage = if (total > 0) (sum / total).toFloat() else 0f
-    val emoji = categoryNameToEmoji(category.name)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -507,11 +507,12 @@ private fun CategoryRow(category: Category, sum: Double, total: Double) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = emoji,
-                    fontSize = 20.sp,
-                    modifier = Modifier.padding(end = 8.dp)
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = categoryIcon(category.name),
+                    contentDescription = null,
+                    tint = if (sum > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp).size(20.dp)
                 )
                 Text(
                     text = categoryNameToStringResource(category.name),
@@ -551,12 +552,12 @@ private fun DynamicsTab(
     accounts: List<Account>
 ) {
     val accountsById = remember(accounts) { accounts.associateBy { it.id } }
-    val goalTransferTotal = goalTransferTransactions.sumOf { it.amount }.toDouble()
+    val goalTransferTotal = goalTransferTransactions.sumOf { it.amount.toLong() }.toDouble()
     val chartTransactions = transactions.filter { it.category != INTERNAL_CATEGORY_BALANCE_ADJUSTMENT }
     val dailySums = remember(chartTransactions) {
         chartTransactions.groupBy { it.timestamp.toDayKey() }
             .map { (day, txs) ->
-                day to txs.sumOf { it.amount }.toDouble()
+                day to txs.sumOf { it.amount.toLong() }.toDouble()
             }
             .sortedBy { it.first }
     }
@@ -671,7 +672,7 @@ private fun TransactionRow(
     transaction: Transaction,
     account: Account? = null
 ) {
-    val emoji = categoryNameToEmoji(transaction.category)
+    val shares = transaction.categoryShares()
     val dateFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val timeText = dateFormat.format(Date(transaction.timestamp))
     val metaText = if (account != null) "${account.icon} ${account.name} · $timeText" else timeText
@@ -687,17 +688,15 @@ private fun TransactionRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            Text(
-                text = emoji,
-                fontSize = 20.sp,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            Column {
-                Text(
-                    text = categoryNameToStringResource(transaction.category),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 14.sp
-                )
+            Column(modifier = Modifier.padding(end = 8.dp)) {
+                shares.forEach { (name, share) ->
+                    val label = categoryNameToStringResource(name)
+                    Text(
+                        text = if (shares.size == 1) label else "$label · ${share.toDouble().formatMoney()}",
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 14.sp
+                    )
+                }
                 if (!transaction.note.isNullOrBlank()) {
                     Text(
                         text = transaction.note,
@@ -1036,26 +1035,26 @@ private fun ProfitLossBlock(
 ) {
     val expenseTotal = expenseTransactions
         .filter { classifyForAnalytics(it) == AnalyticsTransactionKind.EXPENSE }
-        .sumOf { it.amount }.toDouble()
+        .sumOf { it.amount.toLong() }.toDouble()
     val todayTopUpTotal = incomeTransactions
         .filter { classifyForAnalytics(it) == AnalyticsTransactionKind.TODAY_TOP_UP }
-        .sumOf { it.amount }.toDouble()
+        .sumOf { it.amount.toLong() }.toDouble()
     val distributedTopUpTotal = incomeTransactions
         .filter { classifyForAnalytics(it) == AnalyticsTransactionKind.DISTRIBUTED_TOP_UP }
-        .sumOf { it.amount }.toDouble()
+        .sumOf { it.amount.toLong() }.toDouble()
     val balanceCorrectionIncome = incomeTransactions
         .filter { classifyForAnalytics(it) == AnalyticsTransactionKind.BALANCE_CORRECTION }
-        .sumOf { it.amount }.toDouble()
+        .sumOf { it.amount.toLong() }.toDouble()
     val balanceCorrectionExpense = expenseTransactions
         .filter { classifyForAnalytics(it) == AnalyticsTransactionKind.BALANCE_CORRECTION }
-        .sumOf { it.amount }.toDouble()
+        .sumOf { it.amount.toLong() }.toDouble()
     val balanceCorrectionNet = balanceCorrectionIncome - balanceCorrectionExpense
 
     val totalForChart = expenseTotal + todayTopUpTotal + distributedTopUpTotal + maxOf(balanceCorrectionNet, 0.0)
 
     val segments = buildList {
         if (expenseTotal > 0) add(DonutSegment(expenseTotal, MaterialTheme.colorScheme.error))
-        if (todayTopUpTotal > 0) add(DonutSegment(todayTopUpTotal, IncomeGreen))
+        if (todayTopUpTotal > 0) add(DonutSegment(todayTopUpTotal, MaterialTheme.colorScheme.income))
         if (distributedTopUpTotal > 0) add(DonutSegment(distributedTopUpTotal, MaterialTheme.colorScheme.primary))
         if (balanceCorrectionNet > 0) add(DonutSegment(balanceCorrectionNet, MaterialTheme.colorScheme.onSurfaceVariant))
     }
@@ -1088,7 +1087,7 @@ private fun ProfitLossBlock(
             label = stringResource(R.string.top_up_today),
             amount = todayTopUpTotal,
             total = totalForChart,
-            color = IncomeGreen
+            color = MaterialTheme.colorScheme.income
         )
 
         Spacer(modifier = Modifier.height(12.dp))

@@ -59,7 +59,7 @@ class UserPreferencesDataStore(private val dataStore: DataStore<Preferences>) : 
     }
 
     override fun getTheme(): Flow<String> = dataStore.data.map { preferences ->
-        preferences[THEME] ?: "system"
+        preferences[THEME] ?: "dark"
     }
 
     override suspend fun setRolloverMode(value: String) {

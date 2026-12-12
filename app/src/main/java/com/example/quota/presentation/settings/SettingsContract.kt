@@ -9,7 +9,7 @@ data class SettingsState(
     val calculatedDailyLimit: String = "",
     val rolloverMode: RolloverMode = RolloverMode.BURN,
     val language: String = "ru",
-    val theme: String = "system",
+    val theme: String = "dark",
     val isLoading: Boolean = false,
     val error: String? = null,
     val showDatePicker: Boolean = false,

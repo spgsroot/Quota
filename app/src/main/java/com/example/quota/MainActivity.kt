@@ -32,7 +32,7 @@ class MainActivity : AppCompatActivity() {
         AppContainer.init(applicationContext)
         setContent {
             val themeFlow = remember { AppContainer.userPreferencesDataStore.getTheme() }
-            val theme by themeFlow.collectAsState(initial = "system")
+            val theme by themeFlow.collectAsState(initial = "dark")
             val darkTheme = when (theme) {
                 "dark" -> true
                 "light" -> false

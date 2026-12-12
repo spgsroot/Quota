@@ -30,8 +30,8 @@ class TransactionDao(private val database: QuotaDatabase) {
             } else transaction.id
             val newTransaction = transaction.copy(id = newId)
             current.add(newTransaction)
-            _items.value = current
             database.saveTransactions(current)
+            _items.value = current
             newId
         }
     }
@@ -43,8 +43,8 @@ class TransactionDao(private val database: QuotaDatabase) {
             val index = current.indexOfFirst { it.id == transaction.id }
             if (index != -1) {
                 current[index] = transaction
-                _items.value = current
                 database.saveTransactions(current)
+                _items.value = current
             }
         }
     }
@@ -54,8 +54,8 @@ class TransactionDao(private val database: QuotaDatabase) {
         mutex.withLock {
             val current = _items.value.toMutableList()
             if (current.removeIf { it.id == transaction.id }) {
-                _items.value = current
                 database.saveTransactions(current)
+                _items.value = current
             }
         }
     }

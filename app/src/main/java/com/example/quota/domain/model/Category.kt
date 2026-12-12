@@ -28,6 +28,8 @@ const val INTERNAL_CATEGORY_INCOME_TODAY = "IncomeToday"
 const val INTERNAL_CATEGORY_INCOME_DISTRIBUTED = "IncomeDistributed"
 const val INTERNAL_CATEGORY_BALANCE_ADJUSTMENT = "BalanceAdjustment"
 
+val EXPENSE_CATEGORIES = PREDEFINED_CATEGORIES.filter { it.name != INTERNAL_CATEGORY_GOAL }
+
 fun isDistributedTopUp(transaction: Transaction): Boolean =
     transaction.type == TransactionType.INCOME && transaction.category == INTERNAL_CATEGORY_INCOME_DISTRIBUTED
 

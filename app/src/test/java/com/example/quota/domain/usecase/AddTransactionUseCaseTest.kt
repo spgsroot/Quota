@@ -1,10 +1,10 @@
 package com.example.quota.domain.usecase
 
+import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.model.Period
 import com.example.quota.domain.model.RolloverMode
 import com.example.quota.domain.model.Transaction
 import com.example.quota.domain.model.TransactionType
-import com.example.quota.domain.model.DailySettlement
 import com.example.quota.domain.repository.DailySettlementRepository
 import com.example.quota.domain.repository.PeriodRepository
 import com.example.quota.domain.repository.RegularPaymentRepository
@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AddTransactionUseCaseTest {
@@ -90,6 +92,28 @@ class AddTransactionUseCaseTest {
     @Test(expected = IllegalArgumentException::class)
     fun `goal transfer rejected`() = runBlocking {
         useCase(Transaction(0, 1, 100, "Goal", null, 0, TransactionType.GOAL_TRANSFER))
+    }
+
+    @Test
+    fun `invalid splits never reach storage`() = runBlocking {
+        val tx = Transaction(0, 1, 100, "Food", null, 0, TransactionType.EXPENSE,
+            additionalCategories = listOf("Transport"))
+        for (invalid in listOf(tx.copy(amount = 1), tx.copy(type = TransactionType.INCOME),
+            tx.copy(category = "Transport"), tx.copy(additionalCategories = listOf("Goal")))) {
+            assertTrue(runCatching { useCase(invalid) }.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(transactionRepo.added.isEmpty())
+    }
+
+    @Test
+    fun `existing records and split transactions round trip in the same schema`() {
+        val oldJson = """{"id":1,"periodId":2,"amount":100,"category":"Food","note":null,"timestamp":3,"type":"EXPENSE"}"""
+        val single = Json.decodeFromString(Transaction.serializer(), oldJson)
+        assertEquals(mapOf("Food" to 100), single.categoryShares())
+        val split = single.copy(additionalCategories = listOf("Shopping"))
+        val encoded = Json.encodeToString(Transaction.serializer(), split)
+        val loaded = Json.decodeFromString(Transaction.serializer(), encoded)
+        assertEquals(mapOf("Food" to 50, "Shopping" to 50), loaded.categoryShares())
     }
 
     @Test
